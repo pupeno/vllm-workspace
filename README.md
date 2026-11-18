@@ -4,6 +4,10 @@ This repository is Pablo's development workspace for contributing to [vLLM](http
 
 It keeps the devcontainer configuration, experiments, and documentation together.
 
+## Open Pull Requests
+
+- [#68252 - [Test] Test parallel sampling output kinds in both engine APIs](https://github.com/vllm-project/vllm/pull/68252): fixes [#21948](https://github.com/vllm-project/vllm/issues/21948).
+
 ## Setup
 
 Complete NVIDIA's [host driver and container-toolkit setup](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) to expose the GPU.
