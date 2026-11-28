@@ -11,6 +11,10 @@ The project root at `/workspaces/vllm/` is a plain directory containing two sibl
 
 Keep the two repositories as siblings; do not turn the source checkout into a submodule or nest it inside the workspace repository.
 
+## Runnable scripts
+
+Give each standalone script an appropriate shebang (for example, `#!/usr/bin/env python3` for Python) and set its executable bit with `chmod +x`. Show the direct invocation, such as `./script.py`. If the script needs a virtual environment, include activation in the once-per-shell setup.
+
 ## Presenting commands to the user
 
 When providing commands for the user to run, separate them into two clearly labeled sections with separate code blocks:
