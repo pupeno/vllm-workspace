@@ -17,8 +17,6 @@ Install tools, toolchains, and dependencies. Keep setup quick, safe to rerun, an
 
 Our workspace policy: builds, tests, benchmarks, and application startup are manual developer commands, including any hidden in install scripts. Keep them out of container lifecycle hooks. Follow the [official lifecycle reference](https://containers.dev/implementors/json_reference/#lifecycle-scripts) when choosing hooks.
 
-For vLLM, install the Rust toolchain during setup; document `./tools/build_rust.sh --debug` as the manual build command.
-
 ## README work overview
 
 Place **Work overview** after the introduction, before Setup or commands. Order subsections: **Open pull requests**, **Actioned pull requests**, **Open issues**, **Closed issues**. Omit empty subsections; omit the overview when all are empty. Keep linked entries brief and current, connect PRs to issues, and verify status before moving entries. Preserve history.
@@ -35,46 +33,14 @@ Give each standalone script an appropriate shebang (for example, `#!/usr/bin/env
 
 ## Presenting commands to the user
 
-When providing commands for the user separate the setup command from the work command into two sections. For example, this is correct:
+Separate setup (working directory, environment activation, persistent exports) from repeatable work in separately labeled code blocks. Distinguish once-per-environment preparation from once-per-shell setup; omit setup already satisfied. Keep command-specific environment assignments with the work command.
 
-```bash
-cd /work/directory
-``` 
-
-```bash
-run_the_the_thing
-``` 
-
-While this is incorrect:
-
-```bash
-cd /work/directory
-run_the_thing
-``` 
-
-The heruisting is that if the user is going to run the command many times, pressing arrow up should get the command to re run, not any setup necessary like getting in the right directory, that should be run once.
-
-Any documentation about the command should not be in the snippet. For example, this is correct:
-
-Run the thing
-
-```bash
-run_the_thing
-```
-
-while this is not:
-
-```bash
-# Run the thing
-run_the_thing
-```
-
-The heuristic is that the user doesn't want to copy and paste comments into the console, just the command to run.
-
-The user has a button to copy the whole snippet and it's the most convenient way of copying it.
+Put descriptions, prerequisites, and explanations outside code blocks. Snippets should contain only commands, without comments, so the copy button copies exactly what the user should run. Repeating work with shell history should not repeat setup.
 
 ## Running utilities
 
-If you attempt to run a command or program that is not present, find a workaround like you normally do to achieve your immediate goal, but after you have achieved the goal, give a report about the missing commands.
+If a required command is missing, use a workaround to complete the task. Afterwards, report the missing tool so it can be added to devcontainer setup.
 
-The goal of this is that they'll be installed and then added to the devcontainer setup, so the next time you need it it won't be missing.
+## vLLM build
+
+For vLLM, install the Rust toolchain during setup; document `./tools/build_rust.sh --debug` as the manual build command.

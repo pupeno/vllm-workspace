@@ -4,7 +4,9 @@ This repository is Pablo's development workspace for contributing to [vLLM](http
 
 It keeps the devcontainer configuration, experiments, and documentation together.
 
-## Open Pull Requests
+## Work overview
+
+### Open pull requests
 
 - [#68252 - [Test] Test parallel sampling output kinds in both engine APIs](https://github.com/vllm-project/vllm/pull/68252): fixes [#21948](https://github.com/vllm-project/vllm/issues/21948).
 - [#70560 - [Bugfix][Tool Parser] Preserve Step3 argument text when tool properties are malformed](https://github.com/vllm-project/vllm/pull/70560): fixes [#70542](https://github.com/vllm-project/vllm/issues/70542).
@@ -25,48 +27,61 @@ Open the outer `vllm/` directory in an editor with devcontainer support, then re
 
 ## Common Commands
 
-Pull vLLM from upstream:
+Enter the vLLM checkout.
 
 ```bash
 cd /workspaces/vllm/vllm
-git pull upstream main
 ```
 
-Serve a model:
+Bash and Zsh in the devcontainer load Cargo and activate the Python venv automatically. For manual setup, run:
 
 ```bash
-cd /workspaces/vllm/vllm
-vllm serve <model-name>
-```
-
-Refresh lint and CUDA test dependencies after updating the source checkout:
-
-**Setup (once per shell):**
-
-```bash
-cd /workspaces/vllm/vllm
+source "$HOME/.cargo/env"
 source .venv/bin/activate
 ```
 
-**Run (each time):**
+Update local `main` from upstream and refresh the editable vLLM install.
 
 ```bash
-uv pip install -r requirements/lint.txt -r requirements/test/cuda.in --torch-backend=auto
+git switch main
+git pull --ff-only upstream main
+VLLM_USE_PRECOMPILED=1 uv pip install -e . --torch-backend=auto
 ```
 
-Run a specific test:
+Refresh build, lint, and CUDA test dependencies after their requirements change.
 
 ```bash
-cd /workspaces/vllm/vllm
-.venv/bin/python -m pytest tests/path/to/test_file.py -v
+uv pip install -r requirements/build/rust.txt -r requirements/lint.txt -r requirements/test/cuda.in --torch-backend=auto
 ```
 
-Run all lint hooks:
+Build or rebuild the Rust frontend in debug mode.
 
 ```bash
-cd /workspaces/vllm/vllm
+CARGO_BUILD_JOBS="${MAX_JOBS:-8}" ./tools/build_rust.sh --debug
+```
+
+For C++ or CUDA changes, follow the [incremental build instructions](https://docs.vllm.ai/en/latest/contributing/incremental_build/).
+
+Serve a model.
+
+```bash
+vllm serve Qwen/Qwen2.5-1.5B-Instruct
+```
+
+Serve the same model with the Rust frontend and gRPC enabled.
+
+```bash
+VLLM_USE_RUST_FRONTEND=1 vllm serve Qwen/Qwen2.5-1.5B-Instruct --host 127.0.0.1 --grpc-port 50051
+```
+
+Run a test file.
+
+```bash
+python -m pytest tests/test_version.py -v
+```
+
+Run all lint hooks.
+
+```bash
 pre-commit run --all-files
 ```
-
-For C++ or CUDA changes, follow vLLM's
-[incremental compilation workflow](https://docs.vllm.ai/en/latest/contributing/incremental_build/).

@@ -53,9 +53,12 @@ uv pip install -r requirements/lint.txt -r requirements/test/cuda.in --torch-bac
 pre-commit install
 
 echo "==> Configuring the development environment"
+shell_path='export PATH="$HOME/.cargo/bin:$CUDA_HOME/bin:$PATH"'
 for shell_rc in "$HOME/.bashrc" "$HOME/.zshrc"; do
     grep -qxF 'export CUDA_HOME=/usr/local/cuda' "$shell_rc" || echo 'export CUDA_HOME=/usr/local/cuda' >> "$shell_rc"
-    grep -qxF 'export PATH="$CUDA_HOME/bin:$PATH"' "$shell_rc" || echo 'export PATH="$CUDA_HOME/bin:$PATH"' >> "$shell_rc"
+    # Upgrade the existing PATH line in place, before the venv saves PATH.
+    sed -i 's|^export PATH="\$CUDA_HOME/bin:\$PATH"$|'"$shell_path"'|' "$shell_rc"
+    grep -qxF "$shell_path" "$shell_rc" || echo "$shell_path" >> "$shell_rc"
     grep -qxF 'export CUDA_DEVICE_ORDER=PCI_BUS_ID' "$shell_rc" || echo 'export CUDA_DEVICE_ORDER=PCI_BUS_ID' >> "$shell_rc"
     grep -qxF 'export MAX_JOBS=8' "$shell_rc" || echo 'export MAX_JOBS=8' >> "$shell_rc"
     grep -qxF "source $workspace_dir/vllm/.venv/bin/activate" "$shell_rc" || echo "source $workspace_dir/vllm/.venv/bin/activate" >> "$shell_rc"
