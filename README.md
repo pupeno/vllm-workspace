@@ -7,6 +7,7 @@ It keeps the devcontainer configuration, experiments, and documentation together
 ## Open Pull Requests
 
 - [#68252 - [Test] Test parallel sampling output kinds in both engine APIs](https://github.com/vllm-project/vllm/pull/68252): fixes [#21948](https://github.com/vllm-project/vllm/issues/21948).
+- [#70560 - [Bugfix][Tool Parser] Preserve Step3 argument text when tool properties are malformed](https://github.com/vllm-project/vllm/pull/70560): fixes [#70542](https://github.com/vllm-project/vllm/issues/70542).
 
 ## Setup
 
