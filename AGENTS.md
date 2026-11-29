@@ -11,6 +11,12 @@ The project root at `/workspaces/vllm/` is a plain directory containing two sibl
 
 Keep the two repositories as siblings; do not turn the source checkout into a submodule or nest it inside the workspace repository.
 
+## Devcontainer setup
+
+Provision the tools and dependencies needed to work on vLLM. Prefer a cached image layer or Dev Container Feature for tools independent of the checkout. Use `postCreateCommand` for setup that needs the mounted checkout, such as installing its pinned toolchain and Python requirements. Reuse the persistent home, package caches, and existing venv across rebuilds.
+
+Keep vLLM compilation, tests, and benchmarks as explicit developer commands in the workspace README. For example, provision the Rust toolchain during setup and document vLLM's own `./tools/build_rust.sh --debug` for the first build and subsequent edits. Run those commands in the terminal so the developer controls when they run and sees their output.
+
 ## Runnable scripts
 
 Give each standalone script an appropriate shebang (for example, `#!/usr/bin/env python3` for Python) and set its executable bit with `chmod +x`. Show the direct invocation, such as `./script.py`. If the script needs a virtual environment, include activation in the once-per-shell setup.
