@@ -27,7 +27,7 @@ npm install -g @openai/codex @anthropic-ai/claude-code
 
 echo "==> Installing uv"
 command -v uv >/dev/null 2>&1 || curl -LsSf https://astral.sh/uv/install.sh | sh
-export PATH="$HOME/.local/bin:$PATH"
+export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
 
 echo "==> Installing Python 3.12"
 uv python install 3.12
@@ -37,6 +37,16 @@ cd "$workspace_dir/vllm"
 uv venv --allow-existing --python 3.12 --seed --managed-python
 source .venv/bin/activate
 VLLM_USE_PRECOMPILED=1 uv pip install -e . --torch-backend=auto
+
+echo "==> Installing vLLM's Rust toolchain and build dependencies"
+if ! command -v rustup >/dev/null 2>&1; then
+    curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs | sh -s -- -y --no-modify-path --default-toolchain none
+fi
+# Running in the vLLM checkout selects its rust-toolchain.toml.
+rustup toolchain install --profile minimal --no-update --no-self-update
+uv pip install -r requirements/build/rust.txt
+# Use the checkout's toolchain for Cargo commands in the sibling workspace too.
+rustup override set --path "$workspace_dir" "$(rustup show active-toolchain | cut -d' ' -f1)"
 
 echo "==> Installing vLLM's lint and CUDA test dependencies"
 uv pip install -r requirements/lint.txt -r requirements/test/cuda.in --torch-backend=auto

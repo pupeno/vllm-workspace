@@ -37,7 +37,7 @@
 
     "remoteEnv": {
         "CUDA_HOME": "/usr/local/cuda",
-        "PATH": "/usr/local/cuda/bin:${containerEnv:PATH}",
+        "PATH": "/home/vscode/.cargo/bin:/usr/local/cuda/bin:${containerEnv:PATH}",
         "MAX_JOBS": "8"
     },
 
