@@ -1,0 +1,13 @@
+[package]
+name = "repro-stream-interval"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+tokio.workspace = true
+vllm-proto.workspace = true
+
+[[bin]]
+name = "stream_interval"
+path = "stream_interval.rs"

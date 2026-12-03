@@ -30,7 +30,7 @@ async fn main() -> Result<(), Box<dyn Error>> {
     println!("{finish:#?}");
 
     // Look up the field by name so the same client builds with either schema.
-    let proto_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../vllm/rust/proto");
+    let proto_dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../vllm/rust/proto");
     let mut compiler = protox::Compiler::new([proto_dir])?;
     compiler.open_file("inference.proto")?;
     let descriptor = compiler

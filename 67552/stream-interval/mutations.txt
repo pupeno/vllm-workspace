@@ -1,0 +1,24 @@
+Mutation testing for the gRPC stream interval (vLLM #67552)
+Applied 18 mutations individually. All 16 behavioral mutations caused a test failure. Both protobuf schema mutations passed.
+
+Behavioral mutations caught by the tests
+1. Discard every validated gRPC interval before submitting the request.
+2. Replace every positive gRPC interval with four.
+3. Treat an omitted gRPC interval as an explicitly supplied zero and reject the request.
+4. Silently treat an explicitly supplied zero as an omitted interval.
+5. Reject one even though it is the smallest valid gRPC interval.
+6. Truncate the requested interval to 16 bits before validation.
+7. Return an internal server error for a zero interval.
+8. Skip stream interval validation on unary Generate requests so an explicit zero succeeds.
+9. Allow a request to lower the configured server interval.
+10. Use one for omitted intervals even when the server is configured with a larger interval.
+11. Select the smaller of the request and server intervals when the request asks for larger batches.
+12. Buffer the first engine output until the token threshold is reached.
+13. Wait for more than the requested number of tokens before sending a batch.
+14. Count engine outputs instead of generated tokens when deciding whether to flush a batch.
+15. Leave a partially buffered final batch undelivered when generation finishes below the threshold.
+16. Keep the previous batch's token count after flushing so later batches are sent too early.
+
+Schema mutations outside the behavioral test coverage
+17. Move the stream interval from protobuf field 20 to field 21 so clients using tag 20 lose their setting.
+18. Encode the stream interval as a fixed-width integer so its wire type no longer matches clients that send a varint.

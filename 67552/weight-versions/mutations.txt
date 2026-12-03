@@ -1,0 +1,11 @@
+- Omit weight versions from every terminal response.
+- Discard the collected weight versions when building the unary response.
+- Discard weight versions when converting the final streaming delta.
+- Return only the most recent weight version after an update.
+- Replace each reported version label with the engine's initial default label.
+- Restart every span at output token zero after a weight update.
+- Encode the last included token index as the exclusive end of each span.
+- Report the length of each span in place of its absolute end offset.
+- Omit the span list when a request finishes before generating any tokens.
+- Send an empty span list when tokens were generated without weight labels.
+- Omit weight-version metadata when a request is aborted.

@@ -1,6 +1,6 @@
 // With the vLLM venv active, start the Rust frontend in one terminal:
 //   VLLM_USE_RUST_FRONTEND=1 vllm serve Qwen/Qwen2.5-1.5B-Instruct --host 127.0.0.1 --grpc-port 50051 --max-model-len 1024 --gpu-memory-utilization 0.35 --enforce-eager
-// From 67552 in another terminal, run this client:
+// From this file's directory in another terminal, run this client:
 //   cargo run
 
 use std::error::Error;

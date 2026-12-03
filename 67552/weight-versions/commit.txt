@@ -1,0 +1,8 @@
+[Rust Frontend] Return weight-version spans over gRPC
+
+Expose output-token weight-version spans in FinishInfo for Generate and GenerateStream. Preserve the distinction between zero generated tokens and generated tokens with no weight labels.
+
+Refs #67552
+
+Signed-off-by: Pablo Fernandez <pablo@pablofernandez.tech>
+Co-authored-by: OpenAI Codex <noreply@openai.com>

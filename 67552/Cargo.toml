@@ -1,19 +1,8 @@
-[package]
-name = "repro-stream-interval"
-version = "0.1.0"
-edition = "2024"
-publish = false
-default-run = "stream_interval"
+[workspace]
+members = ["stream-interval", "weight-versions"]
+default-members = ["stream-interval"]
+resolver = "3"
 
-[dependencies]
-protox = "0.9"
+[workspace.dependencies]
 vllm-proto = { path = "../../vllm/rust/proto" }
 tokio = { version = "1", features = ["macros", "rt"] }
-
-[[bin]]
-name = "stream_interval"
-path = "stream_interval.rs"
-
-[[bin]]
-name = "weight_versions"
-path = "weight_versions.rs"

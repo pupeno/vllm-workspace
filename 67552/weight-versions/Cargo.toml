@@ -1,0 +1,14 @@
+[package]
+name = "repro-weight-versions"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+protox = "0.9"
+tokio.workspace = true
+vllm-proto.workspace = true
+
+[[bin]]
+name = "weight_versions"
+path = "weight_versions.rs"
