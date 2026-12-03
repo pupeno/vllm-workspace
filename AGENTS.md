@@ -31,6 +31,12 @@ Introduce each README command block with a short description in plain text. Keep
 
 Give each standalone script an appropriate shebang (for example, `#!/usr/bin/env python` for Python) and set its executable bit with `chmod +x`. Show the direct invocation, such as `./script.py`. If the script needs a virtual environment, include activation in the once-per-shell setup.
 
+## Reproduction scripts
+
+Start with the example the user points to, or the closest existing reproducer. Match how it starts the server and runs the client. For a teaching repro, write the smallest request that shows the issue through the normal API, print the observable result, and stop there. Add a fixture, helper, CLI option, or launcher only when a specific requested observation needs it.
+
+Put the server command at the top of the script on one directly copyable line that works from the user's usual working directory. Check the literal command as written. Omit environment setup the user already has.
+
 ## Presenting commands to the user
 
 Separate setup (working directory, environment activation, persistent exports) from repeatable work in separately labeled code blocks. Distinguish once-per-environment preparation from once-per-shell setup; omit setup already satisfied. Keep command-specific environment assignments with the work command.
