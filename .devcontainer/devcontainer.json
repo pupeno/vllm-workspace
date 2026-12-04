@@ -41,6 +41,18 @@
         "MAX_JOBS": "8"
     },
 
+    "customizations": {
+        "vscode": {
+            "extensions": ["rust-lang.rust-analyzer"],
+            "settings": {
+                "rust-analyzer.linkedProjects": [
+                    "${containerWorkspaceFolder}/vllm/rust/Cargo.toml",
+                    "${containerWorkspaceFolder}/workspace/67552/Cargo.toml"
+                ]
+            }
+        }
+    },
+
     "postCreateCommand": ".devcontainer/post-create.sh",
     "remoteUser": "vscode"
 }
