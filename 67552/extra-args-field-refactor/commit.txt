@@ -1,0 +1,6 @@
+[Rust Frontend] Use extra_args instead of vllm_xargs in sampling parameters
+
+Rename the Rust sampling field to `extra_args` to match Python. Render emits `sampling_params.extra_args`, and Generate accepts `vllm_xargs` as an input alias for existing clients.
+
+Signed-off-by: Pablo Fernandez <pablo@pablofernandez.tech>
+Co-authored-by: OpenAI Codex <noreply@openai.com>
