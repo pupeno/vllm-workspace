@@ -1,0 +1,46 @@
+Caught mutations
+================
+
+- Omit extra_args_json from the outgoing gRPC request. The engine loses example_extension.
+- Ignore extra_args_json on the worker. The direct request loses its custom map.
+- Read extra_args_json only when kv is present. A request that omits kv loses its map.
+- Keep the generic KV value on a collision. The worker uses do_remote_prefill instead of the dedicated do_remote_decode.
+- Keep the generic EC value on a collision. The worker uses do_remote_encode=false despite the dedicated true value.
+- Start a fresh map when merging dedicated KV parameters. The unrelated custom entry disappears.
+- Ignore a JSON parsing error. The worker accepts an invalid request.
+
+Reproduction
+============
+
+Tested the revised working tree based on 497b8fb8fe, with upstream main at 98c7ff9739.
+The reviewed Rust diff (`git diff --binary 98c7ff9739 -- rust | sha256sum`) was
+a345dfc00fc07d6519044e763eedbcbb591fa5507a5a753ee189f569d870c5f1.
+
+Run each command below from rust/ before editing. Apply one edit at a time, rerun
+its command, check the failing assertion, and undo the edit before trying another.
+Run the commands on the restored source to confirm they pass again.
+
+Gateway forwarding in src/remote-llm/src/convert.rs, to_grpc_request
+  Replace the entire extra_args_json initializer with `extra_args_json: None,`.
+
+  cargo test --locked -j 8 -p vllm-cmd --test remote_generation remote_completion_uses_worker_default_for_frontend_alias
+
+Worker forwarding and merge in src/server/src/grpc/convert.rs, to_text_request
+  Each of these edits uses the same worker test.
+
+  - To drop the map, replace the right-hand side of `sampling_params.vllm_xargs = ...` with `None`.
+  - To require kv, insert `.filter(|_| kv.is_some())` after `.as_deref()` on extra_args_json.
+  - For KV precedence, replace `map.insert("kv_transfer_params".to_string(), kv_json.into())`
+    with `map.entry("kv_transfer_params".to_string()).or_insert(kv_json.into())`.
+  - For EC precedence, make the same substitution for ec_transfer_params and ec_json.
+  - To reset the map, replace `get_or_insert_with(Default::default)` with
+    `insert(Default::default())` only in the kv_transfer_params block.
+
+  cargo test --locked -j 8 -p vllm-server --lib grpc_extra_args_merge_with_dedicated_transfer_params
+
+Worker validation in the same function
+  On extra_args_json, replace `.transpose()?` with `.transpose().unwrap_or_default()`.
+
+  cargo test --locked -j 8 -p vllm-server --lib json_object_fields_reject_invalid_json_and_non_objects
+
+After restoration, 864 server tests, 10 remote-client tests and 3 gateway tests passed.

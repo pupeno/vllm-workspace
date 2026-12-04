@@ -1,0 +1,8 @@
+[Rust Frontend] Forward extra_args over gRPC
+
+Let gRPC clients send custom sampling arguments to the engine. Forward `vllm_xargs` from the Rust HTTP frontend when it sends a request to a remote worker.
+
+Refs #67552
+
+Signed-off-by: Pablo Fernandez <pablo@pablofernandez.tech>
+Co-authored-by: OpenAI Codex <noreply@openai.com>

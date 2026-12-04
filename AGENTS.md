@@ -37,6 +37,31 @@ Start with the example the user points to, or the closest existing reproducer. M
 
 Put the server command at the top of the script on one directly copyable line that works from the user's usual working directory. Check the literal command as written. Omit environment setup the user already has.
 
+## Commit messages
+
+Keep each commit-message paragraph on one physical line, including in `commit.txt` drafts. Let the editor wrap prose visually. Preserve blank lines between paragraphs and keep each Git trailer on its own line.
+
+## Mutation testing
+
+Choose plausible regressions in the behavior the branch changes. If a mutation
+survives, add or strengthen a test only when the lost behavior matters to a
+caller. Skip equivalent or low-value mutations. For example, an assertion that
+merely repeats a protobuf field number from the schema is tautological.
+
+Run the relevant tests on the unmodified branch first. Apply each mutation
+independently and verify that the intended test runs and fails for the expected
+behavioral reason. Build errors, timeouts, and unrelated failures do not count.
+Restore the original code between runs and verify the tests pass after restoration.
+
+Write the experiment's `mutations.txt` in two sections:
+
+- **Caught mutations** is an unordered list. Each bullet states the change and the
+  observable failure that caught it. Include only mutations verified on the
+  reported revision. Use bullets for the PR's mutation list as well.
+- **Reproduction** gives the source revision, working directory, precise edits,
+  test commands, and enough detail to repeat each run independently. Keep
+  exploratory history and discarded mutations out of the report.
+
 ## Presenting commands to the user
 
 Separate setup (working directory, environment activation, persistent exports) from repeatable work in separately labeled code blocks. Distinguish once-per-environment preparation from once-per-shell setup; omit setup already satisfied. Keep command-specific environment assignments with the work command.
