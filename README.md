@@ -10,10 +10,12 @@ It keeps the devcontainer configuration, experiments, and documentation together
 
 - [#68252 - [Test] Test parallel sampling output kinds in both engine APIs](https://github.com/vllm-project/vllm/pull/68252): fixes [#21948](https://github.com/vllm-project/vllm/issues/21948).
 - [#70560 - [Bugfix][Tool Parser] Preserve Step3 argument text when tool properties are malformed](https://github.com/vllm-project/vllm/pull/70560): fixes [#70542](https://github.com/vllm-project/vllm/issues/70542).
-- [#71663 - [Rust Frontend] Support repetition detection over gRPC](https://github.com/vllm-project/vllm/pull/71663) addresses the repetition detection part of [#67552](https://github.com/vllm-project/vllm/issues/67552).
+- [#71961 - [Rust Frontend] Forward `extra_args` over gRPC](https://github.com/vllm-project/vllm/pull/71961) addresses the `extra_args` part of [#67552](https://github.com/vllm-project/vllm/issues/67552).
+- [#71969 - [Rust Frontend] Use `extra_args` instead of `vllm_xargs` in sampling parameters](https://github.com/vllm-project/vllm/pull/71969) builds on [#71961](https://github.com/vllm-project/vllm/pull/71961), aligning Rust sampling field names with Python.
 
 ### Actioned pull requests
 
+- [#71663 - [Rust Frontend] Support repetition detection over gRPC](https://github.com/vllm-project/vllm/pull/71663) merged on 2026-12-04, addressing the repetition detection part of [#67552](https://github.com/vllm-project/vllm/issues/67552).
 - [#70662 - [Rust Frontend] Support per-request `stream_interval` over gRPC](https://github.com/vllm-project/vllm/pull/70662) merged on 2026-12-01, addressing the stream interval part of [#67552](https://github.com/vllm-project/vllm/issues/67552).
 - [#70674 - [Rust Frontend] Return weight-version spans over gRPC](https://github.com/vllm-project/vllm/pull/70674) merged on 2026-12-01, addressing the `FinishInfo.weight_versions` part of [#67552](https://github.com/vllm-project/vllm/issues/67552).
 
