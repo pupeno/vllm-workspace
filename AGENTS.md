@@ -19,9 +19,13 @@ Our workspace policy: builds, tests, benchmarks, and application startup are man
 
 ## README work overview
 
+The overview tracks only issues and pull requests submitted by Pablo (`pupeno`). Verify authorship before adding an entry. Investigating, reproducing, or planning to work on someone else’s issue does not make it an overview entry. Link others’ issues as context within Pablo’s PR entries when relevant; keep investigation notes and reproductions in their issue directories.
+
 Place **Work overview** after the introduction, before Setup or commands. Order subsections: **Open pull requests**, **Actioned pull requests**, **Open issues**, **Closed issues**. Omit empty subsections; omit the overview when all are empty. Keep linked entries brief and current, connect PRs to issues, and verify status before moving entries. Preserve history.
 
 ## README common commands
+
+The top-level README contains only general workspace commands. Keep issue-specific reproduction, demonstration, experiment, and test commands in the relevant issue directory’s README or scripts. Adding work on an issue must not add commands to the top-level README; the instruction to update the cheat sheet applies only to changes in general workspace workflows.
 
 Keep a copyable **Common commands** cheat sheet in the README (the workspace README when separate from upstream), ordered by workflow: environment activation and required preparation, initial build and rebuilds, running, tests and checks, then benchmarks where relevant.
 
