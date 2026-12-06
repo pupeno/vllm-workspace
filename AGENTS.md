@@ -45,6 +45,10 @@ Start with the example the user points to, or the closest existing reproducer. M
 
 Put the server command at the top of the script on one directly copyable line that works from the user's usual working directory. Check the literal command as written. Omit environment setup the user already has.
 
+## Branch names
+
+Use descriptive branch names with underscores and no category prefix such as `fix/` or `feature/`. Follow the user's recent branch names.
+
 ## Commit messages
 
 Keep each commit-message paragraph on one physical line, including in `commit.txt` drafts. Let the editor wrap prose visually. Preserve blank lines between paragraphs and keep each Git trailer on its own line.
