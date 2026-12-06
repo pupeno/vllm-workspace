@@ -33,6 +33,8 @@ vllm/workspace/setup.sh
 
 Open the outer `vllm/` directory in an editor with devcontainer support, then reopen it in its devcontainer.
 
+For parallel workspaces, give each outer directory a distinct name, such as `vllm` and `vllm-2`. The same devcontainer configuration derives its display name, hostname, and home volume from that directory name (`vllm-home` and `vllm-2-home`). Both containers use `/workspaces/vllm` internally, so the commands below work in either workspace. Keep the outer directory name stable to reuse its home volume.
+
 ## Common Commands
 
 Enter the vLLM checkout.
