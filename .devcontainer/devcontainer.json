@@ -1,6 +1,9 @@
 {
-    "name": "vllm",
+    "name": "${localWorkspaceFolderBasename}",
     "image": "mcr.microsoft.com/devcontainers/base:3-ubuntu26.04",
+
+    "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/vllm,type=bind",
+    "workspaceFolder": "/workspaces/vllm",
 
     "features": {
         // Install node.
@@ -19,16 +22,16 @@
     // Sets the hostname, exposes the host GPU(s), and gives PyTorch enough
     // shared memory for multiprocessing and tensor-parallel workloads.
     "runArgs": [
-        "--hostname", "vllm",
+        "--hostname", "${localWorkspaceFolderBasename}",
         "--runtime", "nvidia",
         "--gpus", "all",
         "--ipc", "host"
     ],
 
     "mounts": [
-        // One volume for the whole container home so config and model caches
-        // survive a rebuild.
-        "source=vllm-home,target=/home/vscode,type=volume"
+        // Each uniquely named outer workspace folder gets its own home volume.
+        // Config and model caches survive a rebuild.
+        "source=${localWorkspaceFolderBasename}-home,target=/home/vscode,type=volume"
     ],
 
     "containerEnv": {
