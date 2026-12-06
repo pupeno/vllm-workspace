@@ -31,6 +31,10 @@ Keep a copyable **Common commands** cheat sheet in the README (the workspace REA
 
 Introduce each README command block with a short description in plain text. Keep the block free of comments so it can be copied directly. Use Markdown headings only when a group of commands needs its own section. Mention prerequisites or timing in the description when they matter. Update the cheat sheet alongside workflow changes, including commands moved out of container setup.
 
+## Markdown formatting
+
+Match how the rest of the Markdown file wraps paragraphs. If it uses one physical line per paragraph, do the same; do not insert line breaks to satisfy a code line-length limit. For new files, follow the closest comparable Markdown file.
+
 ## Runnable scripts
 
 Give each standalone script an appropriate shebang (for example, `#!/usr/bin/env python` for Python) and set its executable bit with `chmod +x`. Show the direct invocation, such as `./script.py`. If the script needs a virtual environment, include activation in the once-per-shell setup.
@@ -44,6 +48,14 @@ Put the server command at the top of the script on one directly copyable line th
 ## Commit messages
 
 Keep each commit-message paragraph on one physical line, including in `commit.txt` drafts. Let the editor wrap prose visually. Preserve blank lines between paragraphs and keep each Git trailer on its own line.
+
+## Commit and PR drafts
+
+Write commit messages and PR descriptions for an upstream reader with no access
+to the conversation or this workspace. Keep them short and self-contained. Never
+include workspace paths, links, scripts, or personal investigation notes; include
+reproducible commands using upstream repository files instead. Follow previous
+accepted contributions and fetch the latest upstream PR template when drafting.
 
 ## Mutation testing
 
