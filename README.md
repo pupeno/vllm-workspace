@@ -12,6 +12,7 @@ It keeps the devcontainer configuration, experiments, and documentation together
 - [#70560 - [Bugfix][Tool Parser] Preserve Step3 argument text when tool properties are malformed](https://github.com/vllm-project/vllm/pull/70560): fixes [#70542](https://github.com/vllm-project/vllm/issues/70542).
 - [#71961 - [Rust Frontend] Forward `extra_args` over gRPC](https://github.com/vllm-project/vllm/pull/71961) addresses the `extra_args` part of [#67552](https://github.com/vllm-project/vllm/issues/67552).
 - [#71969 - [Rust Frontend] Use `extra_args` instead of `vllm_xargs` in sampling parameters](https://github.com/vllm-project/vllm/pull/71969) builds on [#71961](https://github.com/vllm-project/vllm/pull/71961), aligning Rust sampling field names with Python.
+- [#72235 - [Feature][Rust Frontend] Report cache failure reasons over gRPC](https://github.com/vllm-project/vllm/pull/72235): fixes [#67430](https://github.com/vllm-project/vllm/issues/67430).
 
 ### Actioned pull requests
 
