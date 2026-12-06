@@ -18,7 +18,7 @@ import json
 import grpc
 from google.protobuf.message import DecodeError
 from google.rpc import error_details_pb2, status_pb2
-from grpc_client import inference_client
+from vllm_workspace.grpc_client import inference_client
 
 expected = {
     "gRPC status": "UNAVAILABLE",

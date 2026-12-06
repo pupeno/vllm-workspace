@@ -47,7 +47,7 @@
             "settings": {
                 "rust-analyzer.linkedProjects": [
                     "${containerWorkspaceFolder}/vllm/rust/Cargo.toml",
-                    "${containerWorkspaceFolder}/workspace/67552/Cargo.toml"
+                    "${containerWorkspaceFolder}/workspace/Cargo.toml"
                 ]
             }
         }

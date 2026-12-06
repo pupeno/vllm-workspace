@@ -9,7 +9,7 @@ Run the client from this file's directory in the second terminal.
 import grpc
 import requests
 
-from grpc_client import inference_client
+from vllm_workspace.grpc_client import inference_client
 
 prompt = [21, 43]
 detection = {"min_pattern_size": 1, "max_pattern_size": 1, "min_count": 3}
@@ -40,7 +40,9 @@ with grpc.insecure_channel("127.0.0.1:50051") as channel:
         response={"output_token_ids": True},
     )
     try:
-        request.decoding.MergeFrom(type(request.decoding)(repetition_detection=detection))
+        request.decoding.MergeFrom(
+            type(request.decoding)(repetition_detection=detection)
+        )
     except ValueError as error:
         print("gRPC client:", error)
 

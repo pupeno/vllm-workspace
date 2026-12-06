@@ -3,3 +3,8 @@ __pycache__/
 .venv/
 /tmp/*
 !/tmp/.keep
+target/
+*.egg-info/
+/build/
+/dist/
+.ruff_cache/

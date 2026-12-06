@@ -1,4 +1,5 @@
 """Python bindings for the Rust frontend's vllm.Inference service."""
+
 import tempfile
 from pathlib import Path
 
@@ -9,7 +10,7 @@ from grpc_tools import protoc
 
 def inference_client(channel):
     """Build request and response types from the sibling vLLM checkout's schema."""
-    proto_dir = Path(__file__).resolve().parents[2] / "vllm/rust/proto"
+    proto_dir = Path(__file__).resolve().parents[3] / "vllm/rust/proto"
     with tempfile.TemporaryDirectory() as tmp:
         output = Path(tmp) / "inference.pb"
         status = protoc.main(

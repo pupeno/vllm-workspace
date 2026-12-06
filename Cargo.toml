@@ -1,0 +1,8 @@
+[workspace]
+members = ["67552/stream-interval", "67552/weight-versions"]
+resolver = "3"
+
+[workspace.dependencies]
+vllm-proto = { path = "../vllm/rust/proto" }
+tokio = { version = "1", features = ["macros", "rt"] }
+protox = "0.9"

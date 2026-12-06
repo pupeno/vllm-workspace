@@ -52,6 +52,9 @@ echo "==> Installing vLLM's lint and CUDA test dependencies"
 uv pip install -r requirements/lint.txt -r requirements/test/cuda.in --torch-backend=auto
 pre-commit install
 
+echo "==> Installing shared workspace Python helpers and dependencies"
+uv pip install -e "$workspace_dir/workspace"
+
 echo "==> Configuring the development environment"
 shell_path='export PATH="$HOME/.cargo/bin:$CUDA_HOME/bin:$PATH"'
 for shell_rc in "$HOME/.bashrc" "$HOME/.zshrc"; do

@@ -11,7 +11,7 @@ import json
 import grpc
 import requests
 
-from grpc_client import inference_client
+from vllm_workspace.grpc_client import inference_client
 
 extra = {"example_extension": "blue"}
 
