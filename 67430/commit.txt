@@ -1,0 +1,8 @@
+[Feature][Rust Frontend] Report cache failure reasons over gRPC
+
+Preserve EC, KV and encoder-input failure reasons in engine responses and expose them through google.rpc.ErrorInfo. Report all observed reasons for a failed request, return UNAVAILABLE only when every failure is retryable, and keep encoder-cache size mismatches non-retryable.
+
+Fixes #67430
+
+Signed-off-by: Pablo Fernandez <pablo@pablofernandez.tech>
+Co-authored-by: OpenAI Codex <noreply@openai.com>

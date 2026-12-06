@@ -1,0 +1,145 @@
+Caught mutations
+================
+
+- Drop the KV failure report. The KV-only request no longer terminates correctly, and the overlapping error loses KV.
+- Drop the EC failure report. EC-only termination fails and combined errors lose the EC reason.
+- Replace earlier reasons with EC. The overlap loses KV, and EC incorrectly makes a simultaneous size mismatch retryable.
+- Classify missing encoder input as a size mismatch. The metadata-only request fails the expected-reason assertion.
+- Treat encoder-cache size mismatch as retryable. The scheduler and output tests reject the resulting retryable error.
+- Treat an empty reason set as retryable. The output test receives RetryableRequestError for an unclassified failure.
+- Omit the structured error from the terminal engine response. Scheduler tests receive error=None.
+- Omit gRPC error details. The client receives no structured details; the decoded status code is 0 instead of 14.
+- Serialize only the first reason. The gRPC client loses KV from a combined EC/KV failure.
+- Return UNAVAILABLE for non-retryable errors. The gRPC size-mismatch case receives UNAVAILABLE instead of INTERNAL.
+- Attach cache ErrorInfo to errors without cache reasons. The engine-pause control receives an incorrect cache-recovery signal.
+- Discard reasons while decoding engine errors. The gRPC client loses the details despite the engine supplying them.
+
+Reproduction
+============
+
+Source revision: affdc62fa2d8e2ee85e0677dd4aadbc948f2a048, branch add_cache_failure_reasons_to_grpc. Verified on 2026-12-06. Amended commit e6ee182e78e43b13f1a7d6aa9818b0038d1e0a55 has the identical source tree; only the commit message changed.
+
+Working directory: /workspaces/vllm/vllm. All mutations were applied independently and restored immediately after their test. Run each command on the unmodified revision first, apply only its listed replacement, rerun it, then undo that replacement and verify the command passes again. Preserve surrounding source indentation. Build failures and timeouts do not count as caught mutations.
+
+1. drop_kv
+   File: vllm/v1/core/sched/scheduler.py
+   Replace:
+     self.pending_cache_error_reasons.setdefault(req_id, set()).add(
+         "KV_LOAD_FAILED"
+     )
+   With:
+     pass
+   Command:
+   .venv/bin/python -m pytest -q tests/test_outputs.py tests/v1/core/test_scheduler.py -k cache_load_failures
+
+2. drop_ec
+   File: vllm/v1/core/sched/scheduler.py
+   Replace:
+     self.pending_cache_error_reasons.setdefault(req_id, set()).add(
+         "EC_LOAD_FAILED"
+     )
+   With:
+     pass
+   Command:
+   .venv/bin/python -m pytest -q tests/test_outputs.py tests/v1/core/test_scheduler.py -k cache_load_failures
+
+3. ec_overwrites_kv
+   File: vllm/v1/core/sched/scheduler.py
+   Replace:
+     self.pending_cache_error_reasons.setdefault(req_id, set()).add(
+         "EC_LOAD_FAILED"
+     )
+   With:
+     self.pending_cache_error_reasons[req_id] = {"EC_LOAD_FAILED"}
+   Command:
+   .venv/bin/python -m pytest -q tests/test_outputs.py tests/v1/core/test_scheduler.py -k cache_load_failures
+
+4. missing_input_misclassified
+   File: vllm/v1/core/sched/scheduler.py
+   Replace:
+     "ENCODER_INPUT_UNAVAILABLE"
+   With:
+     "ENCODER_CACHE_SIZE_MISMATCH"
+   Command:
+   .venv/bin/python -m pytest -q tests/test_outputs.py tests/v1/core/test_scheduler.py -k metadata_only
+
+5. retryable_mismatch
+   File: vllm/outputs.py
+   Replace:
+     "EC_LOAD_FAILED",
+   With:
+     "ENCODER_CACHE_SIZE_MISMATCH",
+     "EC_LOAD_FAILED",
+   Command:
+   .venv/bin/python -m pytest -q tests/test_outputs.py tests/v1/core/test_scheduler.py -k 'cache_error_retryability or encoder_cache_rejects_mismatched'
+
+6. empty_retryable
+   File: vllm/outputs.py
+   Replace:
+     retryable = bool(reasons) and reasons <=
+   With:
+     retryable = reasons <=
+   Command:
+   .venv/bin/python -m pytest -q tests/test_outputs.py tests/v1/core/test_scheduler.py -k cache_error_retryability
+
+7. drop_terminal_error
+   File: vllm/v1/core/sched/scheduler.py
+   Replace:
+     error=self.pending_request_errors.get(request.request_id),
+   With:
+     error=None,
+   Command:
+   .venv/bin/python -m pytest -q tests/test_outputs.py tests/v1/core/test_scheduler.py -k 'cache_load_failures or metadata_only'
+
+8. grpc_drop_details
+   File: rust/src/server/src/grpc/convert.rs
+   Replace:
+     if error.reasons.is_empty() {
+   With:
+     if true {
+   Command:
+   cargo test --locked --manifest-path rust/Cargo.toml -j 8 -p vllm-server --lib cache_error_details
+
+9. grpc_first_reason
+   File: rust/src/server/src/grpc/convert.rs
+   Replace:
+     serde_json::to_string(&error.reasons)
+   With:
+     serde_json::to_string(&error.reasons[..1])
+   Command:
+   cargo test --locked --manifest-path rust/Cargo.toml -j 8 -p vllm-server --lib cache_error_details
+
+10. grpc_nonretryable
+   File: rust/src/server/src/grpc/convert.rs
+   Replace:
+     } else {
+         tonic::Code::Internal
+     };
+   With:
+     } else {
+         tonic::Code::Unavailable
+     };
+   Command:
+   cargo test --locked --manifest-path rust/Cargo.toml -j 8 -p vllm-server --lib cache_error_details
+
+11. grpc_false_cache_signal
+   File: rust/src/server/src/grpc/convert.rs
+   Replace:
+     if error.reasons.is_empty() {
+   With:
+     if false {
+   Command:
+   cargo test --locked --manifest-path rust/Cargo.toml -j 8 -p vllm-server --lib engine_errors_map_to_status_codes
+
+12. deserialize_drop_reasons
+   File: rust/src/engine-core-client/src/protocol/output.rs
+   Replace:
+     #[serde(default)]
+     pub reasons:
+   With:
+     #[serde(skip_deserializing)]
+     pub reasons:
+   Command:
+   cargo test --locked --manifest-path rust/Cargo.toml -j 8 -p vllm-server --lib cache_error_details
+
+Before mutation: 413 Python tests passed (one independently confirmed three-GPU baseline failure deselected), and all 1,052 affected Rust library tests passed. All 12 mutations failed at the intended behavioral assertions. After restoration: 16 focused Python tests and all 127 gRPC tests passed. The source working tree is clean. See pr.md for the full-suite commands and results.
