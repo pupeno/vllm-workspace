@@ -95,3 +95,7 @@ If a required command is missing, use a workaround to complete the task. Afterwa
 ## vLLM build
 
 For vLLM, install the Rust toolchain during setup; document `./tools/build_rust.sh --debug` as the manual build command.
+
+## User questions
+
+When the user asks a question, answer it. Make changes only if they also asks for them. Apply this rule to questions about previous work, including questions that challenge a decision or point out a problem.
