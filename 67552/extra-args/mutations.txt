@@ -1,20 +1,26 @@
 Caught mutations
 ================
 
-- Omit extra_args_json from the outgoing gRPC request. The engine loses example_extension.
+- Omit extra_args_json from the outgoing gRPC request. The encoded request loses the custom argument.
 - Ignore extra_args_json on the worker. The direct request loses its custom map.
 - Read extra_args_json only when kv is present. A request that omits kv loses its map.
 - Keep the generic KV value on a collision. The worker uses do_remote_prefill instead of the dedicated do_remote_decode.
 - Keep the generic EC value on a collision. The worker uses do_remote_encode=false despite the dedicated true value.
 - Start a fresh map when merging dedicated KV parameters. The unrelated custom entry disappears.
 - Ignore a JSON parsing error. The worker accepts an invalid request.
+- Send KV parameters only in extra_args_json. The outgoing request has no dedicated KV field.
+- Send EC parameters only in extra_args_json. The outgoing request has no dedicated EC field.
+- Require KV parameters before forwarding EC. An EC-only request loses its dedicated EC field.
+- Copy KV parameters into both fields. A transfer-only request unexpectedly contains extra_args_json.
+- Drop the worker's KV response metadata. The HTTP completion returns null for kv_transfer_params instead of the block IDs.
+- Drop the worker's EC response metadata. The HTTP completion returns null for ec_transfer_params instead of the encoder-cache hashes.
 
 Reproduction
 ============
 
-Tested the revised working tree based on 497b8fb8fe, with upstream main at 98c7ff9739.
-The reviewed Rust diff (`git diff --binary 98c7ff9739 -- rust | sha256sum`) was
-a345dfc00fc07d6519044e763eedbcbb591fa5507a5a753ee189f569d870c5f1.
+Tested the working tree based on fe4477b6830404463c63823284d0f9712c9f2288 with
+the EC-only regression test in rust/src/remote-llm/src/convert.rs (Git blob
+0876d7ab72a5070226030cd9c4d45ac5b6a0ed68).
 
 Run each command below from rust/ before editing. Apply one edit at a time, rerun
 its command, check the failing assertion, and undo the edit before trying another.
@@ -23,7 +29,14 @@ Run the commands on the restored source to confirm they pass again.
 Gateway forwarding in src/remote-llm/src/convert.rs, to_grpc_request
   Replace the entire extra_args_json initializer with `extra_args_json: None,`.
 
-  cargo test --locked -j 8 -p vllm-cmd --test remote_generation remote_completion_uses_worker_default_for_frontend_alias
+  cargo test --locked -j 8 -p vllm-remote-llm --lib convert::tests::transfer_params_use_dedicated_grpc_fields -- --exact
+
+Dedicated request fields in src/remote-llm/src/convert.rs, to_grpc_request
+  - Set kv_transfer_params_encoding to None, replacing the entire expression that removes the KV key from extra_args.
+  - Independently, do the same for ec_transfer_params_encoding.
+  - To duplicate KV, change .remove("kv_transfer_params") to .get("kv_transfer_params").
+
+  cargo test --locked -j 8 -p vllm-remote-llm --lib convert::tests::transfer_params_use_dedicated_grpc_fields -- --exact
 
 Worker forwarding and merge in src/server/src/grpc/convert.rs, to_text_request
   Each of these edits uses the same worker test.
@@ -43,4 +56,21 @@ Worker validation in the same function
 
   cargo test --locked -j 8 -p vllm-server --lib json_object_fields_reject_invalid_json_and_non_objects
 
-After restoration, 864 server tests, 10 remote-client tests and 3 gateway tests passed.
+Response metadata in src/remote-llm/src/lib.rs, generate_outputs_from_proto
+  In the GenerateOutput initializer, replace the value of kv_transfer_params with None.
+  Repeat independently for ec_transfer_params.
+
+  cargo test --locked -j 8 -p vllm-cmd --test remote_generation remote_completion_uses_worker_default_for_frontend_alias -- --exact
+
+EC-only forwarding in src/remote-llm/src/convert.rs, to_grpc_request
+  Insert `let has_kv = extra_args.contains_key("kv_transfer_params");` before
+  constructing KvCacheParameters. Add `.filter(|_| has_kv)` immediately after
+  `.remove("ec_transfer_params")`.
+
+  cargo test --locked -j 8 -p vllm-remote-llm --lib convert::tests::ec_transfer_params_do_not_require_kv_transfer_params -- --exact
+
+Full targets before mutation and after restoration (912, 16 and 3 tests passed):
+
+  cargo test --locked -j 8 -p vllm-server --lib --quiet -- --test-threads=1
+  cargo test --locked -j 8 -p vllm-remote-llm --lib --quiet
+  cargo test --locked -j 8 -p vllm-cmd --test remote_generation --quiet

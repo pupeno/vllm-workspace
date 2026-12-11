@@ -6,19 +6,19 @@ The Rust HTTP API accepts custom sampling arguments through `vllm_xargs`. A dire
 
 ### Modifications
 
-Add the optional `GenerateRequest.extra_args_json` field. The Rust HTTP frontend forwards `vllm_xargs` as JSON text, following the gRPC schema convention for free-form objects. The worker parses the object into the engine's sampling arguments. Dedicated KV and EC transfer parameters take precedence on matching keys.
+Add the optional `GenerateRequest.extra_args_json` field. The Rust HTTP frontend sends KV and EC transfer parameters in their existing gRPC fields and forwards the remaining `vllm_xargs` as a JSON object in `extra_args_json`. The worker parses the object into the engine's sampling arguments. Dedicated KV and EC transfer parameters take precedence on matching keys. The frontend returns the worker’s transfer metadata from `FinishInfo` in the HTTP completion.
 
 ### Result
 
-- An HTTP completion delivered a list containing a string, `u64::MAX` (the largest unsigned 64-bit integer), and the float `1.0` to the engine unchanged.
+- An HTTP completion delivered a list containing a string, `u64::MAX` (the largest unsigned 64-bit integer), and the float `1.0` to the engine unchanged. The completion response included the worker’s KV block IDs and encoder-cache hashes.
 - A direct gRPC request preserved its custom arguments with and without dedicated transfer parameters. Malformed JSON and non-object values returned `INVALID_ARGUMENT`.
 - A gRPC client sent custom arguments directly to a running vLLM server, requested at most one new token, and received one.
 
-All 877 tests passed across the three affected targets. The tests caught all seven behavioral mutations.
+At commit `fddc7cfb1e`, all 931 tests passed across the three affected targets and the tests caught all 13 behavioral mutations.
 
 ### Details
 
-A server using the upstream schema ignores the new field. Direct clients set `extra_args_json` to a string containing a JSON object.
+A worker using the upstream schema ignores the new field and still reads the dedicated KV and EC transfer fields. Direct clients set `extra_args_json` to a string containing a JSON object.
 
 <details>
 <summary>Reproduce with the worker gRPC API</summary>
@@ -52,26 +52,26 @@ With the patched schema and server, the response reported `numOutputTokens: 1` a
 <details>
 <summary>Test commands and results</summary>
 
-Tested the revised working tree based on `497b8fb8fe` (upstream `98c7ff9739`). Run from `rust/`.
+Run the three test targets from `rust/`.
 
 ```bash
-cargo test --locked -j 8 -p vllm-server --lib --quiet
+cargo test --locked -j 8 -p vllm-server --lib --quiet -- --test-threads=1
 cargo test --locked -j 8 -p vllm-remote-llm --lib --quiet
 cargo test --locked -j 8 -p vllm-cmd --test remote_generation --quiet
 ```
 
 ```text
-test result: ok. 864 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 22.77s
-test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
+test result: ok. 912 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 27.47s
+test result: ok. 16 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
 ```
 
-Clippy and pre-commit passed. The protocol crate packaged and compiled successfully.
+Clippy, pre-commit, and protocol packaging were verified on the working tree based on `497b8fb8fe`.
 
 </details>
 
 <details>
-<summary>Mutation testing — 7 caught</summary>
+<summary>Mutation testing — 13 caught</summary>
 
 - Omit `extra_args_json` from the outgoing gRPC request. The engine loses the custom arguments.
 - Ignore `extra_args_json` on the worker. A direct request loses its map.
@@ -80,6 +80,12 @@ Clippy and pre-commit passed. The protocol crate packaged and compiled successfu
 - Keep the generic EC value on a collision. It overrides the dedicated encode setting.
 - Start a fresh map when merging KV parameters. The unrelated `custom` entry disappears.
 - Ignore a JSON parsing error. The server accepts an invalid request.
+- Send KV parameters only in `extra_args_json`. The dedicated KV field is absent.
+- Send EC parameters only in `extra_args_json`. The dedicated EC field is absent.
+- Require KV parameters before forwarding EC. An EC-only request loses its dedicated EC field.
+- Copy KV parameters into both fields. A transfer-only request unexpectedly includes `extra_args_json`.
+- Drop KV metadata from the worker’s response. The HTTP completion loses the block IDs.
+- Drop EC metadata from the worker’s response. The HTTP completion loses the encoder-cache hashes.
 
 </details>
 
