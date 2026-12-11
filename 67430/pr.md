@@ -13,6 +13,7 @@ Both gRPC Generate methods return one `google.rpc.ErrorInfo` with domain `vllm.a
 ### Result
 
 - EC, KV and missing-input failures return `UNAVAILABLE`; size mismatches remain non-retryable, including alongside EC failure.
+- Retryable KV and EC load failures previously returned HTTP 500. Both the Python and Rust HTTP servers now return 503 (Service Unavailable) for these failures.
 - Unary and streaming clients receive both reasons when EC and KV fail together. Engine-pause and validation errors do not acquire cache details.
 - 413 Python tests and 1,052 Rust tests passed. Tests caught all 12 behavioral mutations.
 
