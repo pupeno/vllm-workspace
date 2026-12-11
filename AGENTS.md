@@ -53,6 +53,8 @@ Use descriptive branch names with underscores and no category prefix such as `fi
 
 Keep each commit-message paragraph on one physical line, including in `commit.txt` drafts. Let the editor wrap prose visually. Preserve blank lines between paragraphs and keep each Git trailer on its own line.
 
+Always place Pablo’s `Signed-off-by` trailer above all AI attribution trailers in commit messages and drafts.
+
 ## Commit and PR drafts
 
 Write commit messages and PR descriptions for an upstream reader with no access
