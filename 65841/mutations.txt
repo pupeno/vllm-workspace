@@ -1,0 +1,40 @@
+Caught mutations
+================
+
+- Rejected num_sequences > 1. Generate returned INVALID_ARGUMENT for a valid request for three sequences.
+- Shared one sampling mask across streams. Sequence 2's final mask included token 66 from sequence 1.
+- Ignored the configured sequence limit. Generate accepted three sequences on a server limited to two.
+- Treated a limit violation as an internal error. The client received INTERNAL instead of INVALID_ARGUMENT.
+- Skipped sorting unary results. The client received indices [1, 2, 0] instead of [0, 1, 2].
+- Stopped copying the first unary result into outputs. Clients reading outputs received no result.
+- Updated only the cached token count when selecting the minimum. The response reported three newly cached tokens instead of five.
+- Set every streamed sequence index to zero. The first chunk from sequence 1 carried index 0.
+- Suppressed duplicate prompts only for sequence 0. The client received a second prompt frame where it expected an output chunk.
+
+Reproduction
+============
+
+Use vLLM commit bc0d9872d00b3f2de5f4ab8e376f7d93744a17b4 in /workspaces/vllm/vllm. The tests ran in an isolated copy of the Rust workspace.
+
+Run the following command before making any changes. Apply one edit at a time, rerun the command and check the corresponding failure above. Undo the edit and verify that all five tests pass again before continuing.
+
+cargo test --locked --manifest-path rust/Cargo.toml -p vllm-server --lib grpc::tests::parallel_sampling::
+
+Check validates_greedy_and_server_limit_for_both_rpcs for both limit changes and returns_indexed_sequences_for_unary_and_streaming for the other changes.
+
+In rust/src/server/src/grpc/convert.rs, insert this block immediately before `params.top_k = s.top_k;` in build_sampling_params.
+
+    if s.num_sequences > 1 {
+        return Err(Status::invalid_argument("num_sequences > 1 is not supported"));
+    }
+
+The remaining edits are in rust/src/server/src/grpc/inference.rs.
+
+- Replace `&mut sampling_masks[index]` with `&mut sampling_masks[0]`.
+- Replace `self.state.api_server_options.max_n_sequences` with `crate::DEFAULT_MAX_N_SEQUENCES`.
+- Replace `.map_err(Status::invalid_argument)?` with `.map_err(Status::internal)?` on the validate_n_limit call.
+- Delete `responses.sort_unstable_by_key(|(_, sequence)| sequence.index);`.
+- Replace `outputs: Some(sequences[0].clone()),` with `outputs: None,`.
+- Delete `prompt_info.num_cache_creation_tokens = prompt.num_cache_creation_tokens;`.
+- Replace `sequence.index = index as u32;` with `sequence.index = 0;`.
+- Replace `if prompt_sent {` with `if prompt_sent && index == 0 {`.

@@ -63,6 +63,11 @@ include workspace paths, links, scripts, or personal investigation notes; includ
 reproducible commands using upstream repository files instead. Follow previous
 accepted contributions and fetch the latest upstream PR template when drafting.
 
+In PR results, distinguish the scope of the change from the setup used to
+verify it. When the model or hardware is incidental, introduce it in the first
+person ("I tested with …") and report what you observed in a separate sentence.
+Lead with a model or device only when it matters to the behavior being described.
+
 ## Mutation testing
 
 Choose plausible regressions in the behavior the branch changes. If a mutation

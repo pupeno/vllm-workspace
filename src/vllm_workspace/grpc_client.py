@@ -8,7 +8,7 @@ from google.protobuf import descriptor_pb2, descriptor_pool, message_factory
 from grpc_tools import protoc
 
 
-def inference_client(channel):
+def inference_client(channel, *, streaming=False):
     """Build request and response types from the sibling vLLM checkout's schema."""
     proto_dir = Path(__file__).resolve().parents[3] / "vllm/rust/proto"
     with tempfile.TemporaryDirectory() as tmp:
@@ -35,9 +35,11 @@ def inference_client(channel):
     response = message_factory.GetMessageClass(
         pool.FindMessageTypeByName("vllm.GenerateResponse")
     )
-    codec = dict(
+    rpc = channel.unary_stream if streaming else channel.unary_unary
+    method = "GenerateStream" if streaming else "Generate"
+    generate = rpc(
+        f"/vllm.Inference/{method}",
         request_serializer=request.SerializeToString,
         response_deserializer=response.FromString,
     )
-    generate = channel.unary_unary("/vllm.Inference/Generate", **codec)
     return request, generate
