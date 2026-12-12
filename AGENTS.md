@@ -53,6 +53,8 @@ Use descriptive branch names with underscores and no category prefix such as `fi
 
 Keep each commit-message paragraph on one physical line, including in `commit.txt` drafts. Let the editor wrap prose visually. Preserve blank lines between paragraphs and keep each Git trailer on its own line.
 
+Always place Pablo’s `Signed-off-by` trailer above all AI attribution trailers in commit messages and drafts.
+
 ## Commit and PR drafts
 
 Write commit messages and PR descriptions for an upstream reader with no access
@@ -64,9 +66,13 @@ accepted contributions and fetch the latest upstream PR template when drafting.
 ## Mutation testing
 
 Choose plausible regressions in the behavior the branch changes. If a mutation
-survives, add or strengthen a test only when the lost behavior matters to a
-caller. Skip equivalent or low-value mutations. For example, an assertion that
-merely repeats a protobuf field number from the schema is tautological.
+survives and the lost behavior matters to a caller, add or strengthen a test
+until it catches the regression. Discard equivalent or low-value mutations.
+For example, an assertion that merely repeats a protobuf field number from
+the schema is tautological.
+
+Report only mutations caught by tests included in the change. Never list or
+count a surviving mutation in `mutations.txt` or the PR description.
 
 Run the relevant tests on the unmodified branch first. Apply each mutation
 independently and verify that the intended test runs and fails for the expected

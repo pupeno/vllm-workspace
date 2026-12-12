@@ -1,0 +1,8 @@
+[Rust Frontend] Return cache transfer params from remote workers
+
+Copy KV and encoder cache transfer parameters from the worker's final gRPC response into GenerateOutput so HTTP callers receive the metadata needed for cache handoff. The frontend already forwards the request fields, but was dropping the values returned by the worker.
+
+Refs #67552
+
+Signed-off-by: Pablo Fernandez <pablo@pablofernandez.tech>
+Co-authored-by: OpenAI Codex <noreply@openai.com>

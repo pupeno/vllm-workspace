@@ -6,15 +6,21 @@ When a decode worker cannot load transferred KV, the scheduler ends the request 
 
 ### Modifications
 
-Preserve all observed cache-failure reasons in `RequestError` across Python and Rust. Keep missing encoder input distinct from an encoder-cache size mismatch. An error is retryable only when all its failures are retryable.
+Preserve all observed cache-failure reasons in `RequestError` across Python and Rust. Keep missing encoder input distinct from an encoder-cache size mismatch. An error is retryable only when all its failures are retryable. Existing validation errors take precedence.
 
 Both gRPC Generate methods return one `google.rpc.ErrorInfo` with domain `vllm.ai`, reason `CACHE_LOAD_FAILED`, and a JSON array in `metadata["reasons"]`. Connector interfaces and local recovery policies are unchanged.
 
+When the first engine update is a zero-token error, `GenerateStream` skips the prompt frame so gateways can retry `UNAVAILABLE` before committing headers. This complements #73131, which handles errors after token generation.
+
+The Python output processor records completion metrics and traces for execution failures, updates the running LoRA request count and reports first-token latency only if a token arrived.
+
 ### Result
 
-- EC, KV and missing-input failures return `UNAVAILABLE`; size mismatches remain non-retryable, including alongside EC failure.
+- EC, KV and missing-input failures return `UNAVAILABLE`. Size mismatches remain non-retryable, including alongside EC failure.
+- Retryable KV and EC load failures previously returned HTTP 500. Both the Python and Rust HTTP servers now return 503 (Service Unavailable) for these failures before the response starts.
 - Unary and streaming clients receive both reasons when EC and KV fail together. Engine-pause and validation errors do not acquire cache details.
-- 413 Python tests and 1,052 Rust tests passed. Tests caught all 12 behavioral mutations.
+- Successful zero-token streams still send prompt metadata first, as do streams where the first token arrives with an error.
+- 460 targeted Python tests, the server metrics test and 1,108 Rust tests passed. Tests caught all 20 behavioral mutations. See below for the GPU and tokenizer limitations.
 
 ---
 
@@ -24,27 +30,36 @@ Both gRPC Generate methods return one `google.rpc.ErrorInfo` with domain `vllm.a
 
 Finer connector causes, such as timeout versus failed read, were considered but deferred to avoid expanding connector reporting interfaces. They can be added separately if needed. The four reason names and retry semantics are documented in `docs/features/disagg_prefill.md`.
 
+The test and mutation results cover the production code in `f8a51a398373eb7a1942c95381c991f8155d773c`. The tested tree (`590b4613933cb8ccb80d756ca2158bbf5ae4fbf3` with `rust/src/server/src/grpc/tests.rs` at blob `3c8c0e8205e4c1a4f1d51a8ba7232113430a9306`) differs only in the use of an inline array for the same three gRPC test cases. The server test used Python 3.12.16 and an RTX 3090.
+
 <details>
 <summary>Tests before and after the change</summary>
 
-The new tests were run against the original production files from `c13fd3a3d4016292d189b35f1640b03a78ff7161`, then against the restored changes. Run from the repository root.
+Activate the virtual environment once from the repository root.
 
 ```bash
-.venv/bin/python -m pytest tests/v1/core/test_scheduler.py -q --tb=short -k 'cache_load_failures or metadata_only'
+source .venv/bin/activate
 ```
 
-Before, the six changed cases failed because the terminal response omitted its structured error:
+With `Qwen/Qwen3-0.6B` cached, run the test that starts a Python server, simulates a failed KV transfer and checks the HTTP responses and Prometheus metrics.
 
-```text
-assert output.error is not None
-E   AssertionError: assert None is not None
-6 failed, 1 passed, 333 deselected in 3.78s
+```bash
+CUDA_VISIBLE_DEVICES=0 HF_HUB_OFFLINE=1 .venv/bin/python -m pytest -q --tb=short tests/entrypoints/e2e/serve/instrumentator/test_metrics.py::test_cache_load_failure_metrics
 ```
 
-After:
+On the merge base `57b3937344f18c045d7d1fdefc9eeb91950fc631` with only the PR's `test_metrics.py` copied in, the client received a generic failure.
 
 ```text
-7 passed, 333 deselected in 3.45s
+E   AssertionError: Regex pattern did not match.
+E     Expected regex: 'KV_LOAD_FAILED'
+E     Actual message: 'Error code: 500 - Internal server error'
+1 failed in 21.97s
+```
+
+On the PR, the client received HTTP 503 with `KV_LOAD_FAILED` and the metrics assertions passed.
+
+```text
+1 passed in 21.51s
 ```
 
 </details>
@@ -52,26 +67,26 @@ After:
 <details>
 <summary>Test commands and results</summary>
 
-Tested commit `affdc62fa2d8e2ee85e0677dd4aadbc948f2a048`. Commit `e6ee182e78e43b13f1a7d6aa9818b0038d1e0a55` has the identical source tree; only a duplicate sign-off was removed from the commit message. Run from the repository root.
+Run the scheduler, KV recovery, output and affected output processor tests from the repository root with the test models cached.
 
 ```bash
-.venv/bin/python -m pytest tests/test_outputs.py tests/v1/core/test_scheduler.py tests/v1/core/test_async_scheduler.py tests/v1/kv_connector/unit/test_kv_load_failure_recovery.py -q --deselect=tests/v1/core/test_scheduler.py::test_diffusion_read_deferral_keeps_a_longer_pp_wait
+HF_HUB_OFFLINE=1 .venv/bin/python -m pytest tests/test_outputs.py tests/v1/core/test_scheduler.py tests/v1/core/test_async_scheduler.py tests/v1/kv_connector/unit/test_kv_load_failure_recovery.py tests/v1/engine/test_output_processor.py::test_execution_failure_finishes_running_lora_request tests/v1/engine/test_output_processor.py::test_cache_failure_trace_first_token_latency tests/v1/engine/test_output_processor.py::test_request_rejected_by_engine -q --tb=short --deselect=tests/v1/core/test_scheduler.py::test_diffusion_read_deferral_keeps_a_longer_pp_wait
 ```
 
 ```text
-413 passed, 1 deselected in 143.33s (0:02:23)
+460 passed, 1 deselected in 99.41s (0:01:39)
 ```
 
-The deselected diffusion test requires three GPUs; this machine has two. It failed with the same `ParallelConfig` validation error on the base revision. No test was changed to bypass that failure.
+The deselected diffusion test requires three GPUs. This machine has two. It failed with the same `ParallelConfig` validation error on the base revision.
 
-The focused new and modified cases also passed:
+The broader run included the entire output processor file. All changed cases ran, but 34 other cases failed during setup because Hugging Face returned HTTP 401 for the gated `meta-llama/Llama-3.2-1B` tokenizer.
 
 ```bash
-.venv/bin/python -m pytest tests/test_outputs.py tests/v1/core/test_scheduler.py tests/v1/kv_connector/unit/test_kv_load_failure_recovery.py -q -k 'cache_error or cache_load_failures or metadata_only or encoder_cache_rejects_mismatched or failed_receive_completion'
+.venv/bin/python -m pytest tests/test_outputs.py tests/v1/core/test_scheduler.py tests/v1/core/test_async_scheduler.py tests/v1/kv_connector/unit/test_kv_load_failure_recovery.py tests/v1/engine/test_output_processor.py -q --tb=short --deselect=tests/v1/core/test_scheduler.py::test_diffusion_read_deferral_keeps_a_longer_pp_wait
 ```
 
 ```text
-16 passed, 348 deselected in 5.99s
+486 passed, 1 deselected, 34 errors in 241.92s (0:04:01)
 ```
 
 For Rust checks, enter `rust/` once.
@@ -80,32 +95,27 @@ For Rust checks, enter `rust/` once.
 cd rust
 ```
 
+Run both library suites, formatting and Clippy.
+
 ```bash
 cargo test --locked -j 8 -p vllm-server -p vllm-engine-core-client --lib
+cargo fmt --all -- --check
 cargo clippy --locked -j 8 -p vllm-server -p vllm-engine-core-client --all-targets -- -D warnings
 ```
 
 ```text
-test result: ok. 188 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.61s
-test result: ok. 864 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 18.75s
+test result: ok. 193 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.58s
+test result: ok. 915 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 24.35s
 ```
 
-Clippy and pre-commit passed. Existing Python and Rust CI suites select these tests. A local `RemoteOpenAIServer` run with Qwen2.5-1.5B-Instruct on an RTX 3090 and an injected KV-load failure also verified the complete Python-engine-to-gRPC path:
-
-```text
-gRPC status: UNAVAILABLE
-Message: Cache dependency failed: KV_LOAD_FAILED
-grpc-status-details-bin: present
-ErrorInfo: vllm.ai CACHE_LOAD_FAILED
-Reasons: ['KV_LOAD_FAILED']
-```
+Clippy and pre-commit passed.
 
 </details>
 
 <details>
-<summary>Mutation testing — 12 caught</summary>
+<summary>Mutation testing — 20 caught</summary>
 
-Verified independently on `affdc62fa2d8e2ee85e0677dd4aadbc948f2a048`. After restoring the source, all 16 focused Python tests and 127 gRPC tests passed.
+Verified each mutation independently. The relevant suite (19 Python tests or six Rust tests) passed before each edit and after restoring the source.
 
 - Drop the KV failure report. The KV-only request no longer terminates correctly, and the overlapping error loses KV.
 - Drop the EC failure report. EC-only termination fails and combined errors lose the EC reason.
@@ -114,10 +124,18 @@ Verified independently on `affdc62fa2d8e2ee85e0677dd4aadbc948f2a048`. After rest
 - Treat encoder-cache size mismatch as retryable. The scheduler and output tests reject the resulting retryable error.
 - Treat an empty reason set as retryable. The output test receives RetryableRequestError for an unclassified failure.
 - Omit the structured error from the terminal engine response. Scheduler tests receive error=None.
-- Omit gRPC error details. The client receives no structured details; the decoded status code is 0 instead of 14.
+- Overwrite a grammar validation error with a cache failure. The request reports `cache_load_failed` instead of `validation_error`.
+- Skip completion accounting for cache failures. The running LoRA request produces no completion record and neither trace case produces a span.
+- Always report first-token latency. A trace for a zero-token cache failure contains `gen_ai.latency.time_to_first_token`.
+- Omit gRPC error details. The client receives no structured details. The decoded status code is 0 instead of 14.
 - Serialize only the first reason. The gRPC client loses KV from a combined EC/KV failure.
 - Return UNAVAILABLE for non-retryable errors. The gRPC size-mismatch case receives UNAVAILABLE instead of INTERNAL.
 - Attach cache ErrorInfo to errors without cache reasons. The engine-pause control receives an incorrect cache-recovery signal.
+- Check only for nonempty reasons. A validation error with reasons acquires cache details.
+- Check only the cache error code. An empty reason list produces a spurious `ErrorInfo`.
+- Always send the pending prompt. A zero-token error sends `prompt_info` before the status.
+- Suppress the prompt on every zero-token finish. A successful stop loses its prompt metadata.
+- Suppress the prompt on every initial error. An error carrying the first token returns `INTERNAL` before the prompt.
 - Discard reasons while decoding engine errors. The gRPC client loses the details despite the engine supplying them.
 
 </details>
