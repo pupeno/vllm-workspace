@@ -1,6 +1,6 @@
 {
     "name": "${localWorkspaceFolderBasename}",
-    "image": "mcr.microsoft.com/devcontainers/base:3-ubuntu26.04",
+    "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
 
     "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/vllm,type=bind",
     "workspaceFolder": "/workspaces/vllm",
