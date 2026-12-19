@@ -8,7 +8,7 @@ workspace_name="$(basename "$workspace_dir")"
 source_dir="$project_dir/vllm"
 fork_url="https://github.com/pupeno/vllm.git"
 upstream_url="https://github.com/vllm-project/vllm.git"
-links=(.devcontainer AGENTS.md)
+links=(.devcontainer .vscode AGENTS.md)
 
 if git -C "$project_dir" rev-parse --show-toplevel >/dev/null 2>&1; then
     echo "ERROR: $project_dir must not be inside a Git repository." >&2
