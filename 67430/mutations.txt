@@ -1,125 +1,304 @@
 Caught mutations
 ================
 
-- P1. Drop the KV load failure. A KV-only request stays running and a combined failure loses its KV reason.
-- P2. Drop the EC load failure. An EC-only request stays running and a combined failure loses its EC reason.
-- P3. Replace earlier reasons when EC fails. A simultaneous size mismatch disappears and the request becomes retryable.
-- P4. Classify missing encoder input as a size mismatch. Metadata-only requests return the wrong reason.
-- P5. Make size mismatches retryable. The caller receives RetryableRequestError even when an EC failure accompanies a mismatch.
-- P6. Allow an empty set of reasons to qualify for retry. The caller receives RetryableRequestError for an unclassified failure.
-- P7. Omit the terminal request error. Scheduler outputs have error=None for failed cache loads.
-- P8. Overwrite a grammar validation error with a cache failure. The request reports cache_load_failed instead of validation_error.
-- P9. Skip completion accounting for cache failures. The running LoRA request produces no completion record and neither trace case produces a span.
-- P10. Always report first-token latency. A trace for a zero-token cache failure contains gen_ai.latency.time_to_first_token.
-- R1. Omit gRPC error details. The client decodes status code 0 instead of 14 (UNAVAILABLE).
-- R2. Serialize only the first reason. A combined failure reaches the client without KV_LOAD_FAILED.
-- R3. Map non-retryable errors to UNAVAILABLE. An EC failure with a size mismatch loses its INTERNAL status.
-- R4. Attach cache details to every engine error. A paused engine sends a false cache failure signal.
-- R5. Check only for nonempty reasons. A validation error with reasons acquires cache details.
-- R6. Check only the cache error code. An empty reason list produces a spurious ErrorInfo.
-- R7. Always send the pending prompt. A zero-token error sends prompt_info before the status.
+- P1. Drop the KV failure. A KV-only request stays running and a combined failure loses its KV reason.
+- P2. Drop the EC failure. An EC-only request stays running and a combined failure loses its EC reason.
+- P3. Replace earlier reasons with the EC failure. A simultaneous size mismatch disappears and the request becomes retryable.
+- P4. Report missing encoder input as a size mismatch. The metadata-only request returns the wrong reason.
+- P5. Allow retries on size mismatches. The output test receives RetryableRequestError even when a size mismatch accompanies an EC load failure.
+- P6. Allow retries with no reasons. An unclassified failure becomes a RetryableRequestError.
+- P7. Omit the terminal request error. The scheduler returns a failed output with error=None.
+- P8. Let a cache failure override a grammar error. The request reports cache_load_failed instead of validation_error.
+- P9. Skip completion accounting for failed generation samples. The LoRA request has no completion record and only one of two parallel samples is counted.
+- P10. Always report first-token latency. A zero-token trace contains gen_ai.latency.time_to_first_token.
+- P11. Raise an exception for generation cache failures. The caller loses the successful sibling sample in either completion order and the live Python server returns HTTP 503 instead of 500.
+- P12. Skip prefill accounting for failed samples. The failed sample reports zero cached prompt tokens instead of two.
+- P13. Send a pooling cache failure through the generation path. The Python embeddings endpoint hits a detokenizer assertion and returns HTTP 500 instead of 503.
+- P14. Exclude pooling cache failures from Python metrics. The embeddings test records zero finished errors and zero latency samples instead of one each.
+- P15. Count shutdown rejections in Python. Generation and pooling each record a rejected request as a finished error.
+- P16. Ignore scheduler events when no tokens arrive. The recorded queue time falls from seven seconds to zero.
+- P17. Subtract incomplete timestamps. A missing scheduling event produces a queue time of -100 seconds.
+- R1. Omit gRPC error details. The direct client receives no structured cache reasons.
+- R2. Serialize only the first reason. The client loses KV_LOAD_FAILED from a combined EC and KV failure.
+- R3. Return UNAVAILABLE for permanent errors. A size mismatch with an EC failure loses its INTERNAL status.
+- R4. Attach cache details to every engine error. A paused engine sends a false cache recovery signal.
+- R5. Check only the reason list. A validation error with reasons acquires cache details.
+- R6. Check only the error code. An empty reason list produces a spurious ErrorInfo.
+- R7. Always send the pending prompt. A zero-token failure emits a prompt before the error.
 - R8. Suppress the prompt on every zero-token finish. A successful stop loses its prompt metadata.
-- R9. Suppress the prompt on every initial error. An error carrying the first token returns INTERNAL before the prompt.
-- R10. Discard reasons during Rust deserialization. The client loses the structured error details for a combined cache failure.
+- R9. Suppress the prompt on every initial error. A first update carrying a token and an error yields INTERNAL before the prompt.
+- R10. Discard reasons while decoding engine errors. The gRPC client loses the structured details supplied by the engine.
+- R11. Map all retryable engine errors to HTTP 503 in Rust. A local cache failure on /v1/messages returns 503 instead of 500.
+- R12. Ignore structured cache errors from remote workers. The relay drops the gRPC details and remote chat returns HTTP 503 instead of 500.
+- R13. Treat a remote worker’s permanent cache failure as retryable. The relay changes INTERNAL to UNAVAILABLE.
+- R14. Skip completion metrics on Rust pooling errors. The finished error count and latency sample count both stay at zero.
+- R15. Treat cache failures as rejections in Rust. A failed KV load contributes no finished error.
+- R16. Count shutdown rejections in Rust. The error counter increases by one during shutdown.
 
 Reproduction
 ============
 
-Source revision 590b4613933cb8ccb80d756ca2158bbf5ae4fbf3 on add_cache_failure_reasons_to_grpc, with only the expanded engine_error_finish_returns_internal_for_unary_and_streaming test in rust/src/server/src/grpc/tests.rs (Git blob 3c8c0e8205e4c1a4f1d51a8ba7232113430a9306). The test includes a first engine update that carries both a token and an error. The production files match the commit.
+vLLM source revision 062e46eb0746db68fc54676c11eab12f5f06b39c on add_cache_failure_reasons_to_grpc. I ran the tests in separate temporary copies of this commit using the Python environment and built extensions from /workspaces/vllm/vllm. Use an isolated copy of that revision with the same environment and extensions available. Run Python commands at its repository root and Cargo commands in rust/.
 
-Use /workspaces/vllm/vllm as the working directory. The checks ran in a temporary copy of this tree. For each case, run the corresponding suite on the unchanged source, make only the indicated replacement, then run the same command. Verify the behavioral failure in the list above. Undo that edit and require the suite to pass again before moving on. Preserve indentation. Every replacement targets one occurrence.
+Run the indicated tests on clean source, apply only the numbered edit below, then rerun the same tests. Check the behavioral failure against the corresponding bullet. Restore the file and rerun the tests before the next edit. The restored run also serves as the next baseline for consecutive edits in a suite. Each distinct edit counts once, even if several tests catch it.
 
-Run the Python cases (P1–P10) from the repository root. With the test models cached, HF_HUB_OFFLINE=1 avoids network requests. P1–P5 used the default Hub settings and P6–P10 used the local cache.
+I used Python 3.12.16 with the vLLM test dependencies and cached models. The live server tests used Qwen/Qwen3-0.6B on GPU 0 (RTX 3090). Cargo used the locked dependencies from its local cache.
 
-.venv/bin/python -m pytest -q --tb=short tests/test_outputs.py tests/v1/core/test_scheduler.py tests/v1/engine/test_output_processor.py -k "cache_error_retryability or cache_load_failures or metadata_only or encoder_cache_rejects_mismatched or grammar_compile_error_takes_precedence or execution_failure_finishes_running_lora_request or cache_failure_trace_first_token_latency"
+Python scheduler, request errors and output processing (30 tests) for P1, P2, P3, P4, P5, P6, P7, P8, P9, P10, P11, P12, P15
 
-Run the Rust cases (R1–R10) from rust/.
+HF_HUB_OFFLINE=1 .venv/bin/python -m pytest -q --tb=short tests/test_outputs.py tests/v1/core/test_scheduler.py tests/v1/engine/test_output_processor.py -k "cache_error_retryability or cache_load_failures or metadata_only or encoder_cache_rejects_mismatched or grammar_compile_error_takes_precedence or execution_failure_finishes_running_lora_request or cache_failure_trace_first_token_latency or cache_failure_preserves_parallel_samples or request_rejected_by_engine"
 
-cargo test --locked -j 8 -p vllm-server --lib -- cache_error_details_reach_unary_and_streaming_clients engine_error_finish_returns_internal_for_unary_and_streaming streaming_generate_keeps_prompt_info_on_zero_token_stop validation_error_with_cache_reasons_has_no_details cache_error_without_reasons_has_no_details engine_errors_map_to_status_codes
+Python timing and tracing (5 tests) for P16, P17
 
-All 19 Python cases and 6 Rust cases passed before mutation and after each respective restoration. Each minus line shows the original fragment and each plus line its replacement. Omit the marker and the space immediately following it. For R3, replace the standalone status in the final else branch of the code selection in to_finish_info.
+HF_HUB_OFFLINE=1 .venv/bin/python -m pytest -q --tb=short tests/v1/engine/test_output_processor.py::test_cache_failure_trace_first_token_latency
 
-P1  vllm/v1/core/sched/scheduler.py
-- self._add_cache_error(req_id, CacheErrorReason.KV_LOAD_FAILED)
-+ pass
+Python live generation and embeddings (2 tests) for P11, P14
 
-P2  vllm/v1/core/sched/scheduler.py
-- self._add_cache_error(req_id, CacheErrorReason.EC_LOAD_FAILED)
-+ pass
+PATH="$PWD/.venv/bin:$PATH" PYTHONPATH="$PWD" CUDA_VISIBLE_DEVICES=0 HF_HUB_OFFLINE=1 VLLM_USE_RUST_FRONTEND=0 .venv/bin/python -m pytest -q --tb=short tests/entrypoints/e2e/serve/instrumentator/test_metrics.py::test_pooling_cache_load_failure tests/entrypoints/e2e/serve/instrumentator/test_metrics.py::test_cache_load_failure_metrics
 
-P3  vllm/v1/core/sched/scheduler.py
-- self._add_cache_error(req_id, CacheErrorReason.EC_LOAD_FAILED)
-+ self.pending_cache_error_reasons[req_id] = {CacheErrorReason.EC_LOAD_FAILED.value}
+Python live embeddings (1 test) for P13
 
-P4  vllm/v1/core/sched/scheduler.py
-- CacheErrorReason.ENCODER_INPUT_UNAVAILABLE
-+ CacheErrorReason.ENCODER_CACHE_SIZE_MISMATCH
+PATH="$PWD/.venv/bin:$PATH" PYTHONPATH="$PWD" CUDA_VISIBLE_DEVICES=0 HF_HUB_OFFLINE=1 VLLM_USE_RUST_FRONTEND=0 .venv/bin/python -m pytest -q --tb=short tests/entrypoints/e2e/serve/instrumentator/test_metrics.py::test_pooling_cache_load_failure
 
-P5  vllm/outputs.py
--         CacheErrorReason.EC_LOAD_FAILED,
-+         CacheErrorReason.ENCODER_CACHE_SIZE_MISMATCH,
-+         CacheErrorReason.EC_LOAD_FAILED,
+Rust gRPC, relay and HTTP (8 tests) for R1, R2, R3, R4, R5, R6, R7, R8, R9, R10, R11, R12, R13
 
-P6  vllm/outputs.py
-- retryable=bool(reasons) and reasons <=
-+ retryable=reasons <=
+CARGO_PROFILE_TEST_DEBUG=0 cargo test --locked --offline -j 12 -p vllm-server --lib -- cache_error_details_reach_unary_and_streaming_clients engine_error_finish_returns_internal_for_unary_and_streaming streaming_generate_keeps_prompt_info_on_zero_token_stop validation_error_with_cache_reasons_has_no_details cache_error_without_reasons_has_no_details engine_errors_map_to_status_codes engine_request_errors_map_to_http_status remote_cache_failure_keeps_http_internal_error
 
-P7  vllm/v1/core/sched/scheduler.py
-- error=self.pending_request_errors[request.request_id],
-+ error=None,
+Rust pooling (1 test) for R14
 
-P8  vllm/v1/core/sched/scheduler.py
-- if req_id not in self.pending_request_errors:
-+ if reasons:
+CARGO_PROFILE_TEST_DEBUG=0 cargo test --locked --offline -j 12 -p vllm-llm --test encode -- encode_counts_cache_failure_and_returns_its_details
 
-P9  vllm/v1/engine/output_processor.py
-- if error.code not in ("engine_paused", "validation_error"):
-+ if error.code not in ("engine_paused", "validation_error", "cache_load_failed"):
+Rust completion metrics (1 test) for R15, R16
 
-P10  vllm/v1/engine/output_processor.py
-- if metrics.first_token_ts:
-+ if True:
+CARGO_PROFILE_TEST_DEBUG=0 cargo test --locked --offline -j 12 -p vllm-llm --lib -- completion_metrics_count_cache_failures_but_exclude_rejections
 
-R1  rust/src/server/src/grpc/convert.rs
-- error.code == RequestError::CACHE_LOAD_FAILED && !error.reasons.is_empty()
-+ false
+The edits below are independent unified diffs against the specified source revision. Apply one diff at a time from the repository root with git apply --unidiff-zero, omitting the mutation label.
 
-R2  rust/src/server/src/grpc/convert.rs
-- serde_json::to_string(&error.reasons)
-+ serde_json::to_string(&error.reasons[..1])
+P1
+--- a/vllm/v1/core/sched/scheduler.py
++++ b/vllm/v1/core/sched/scheduler.py
+@@ -3036 +3036 @@
+-                self._add_cache_error(req_id, CacheErrorReason.KV_LOAD_FAILED)
++                pass
 
-R3  rust/src/server/src/grpc/convert.rs
--                 tonic::Code::Internal
-+                 tonic::Code::Unavailable
+P2
+--- a/vllm/v1/core/sched/scheduler.py
++++ b/vllm/v1/core/sched/scheduler.py
+@@ -3041 +3041 @@
+-                self._add_cache_error(req_id, CacheErrorReason.EC_LOAD_FAILED)
++                pass
 
-R4  rust/src/server/src/grpc/convert.rs
-- error.code == RequestError::CACHE_LOAD_FAILED && !error.reasons.is_empty()
-+ true
+P3
+--- a/vllm/v1/core/sched/scheduler.py
++++ b/vllm/v1/core/sched/scheduler.py
+@@ -3041 +3041 @@
+-                self._add_cache_error(req_id, CacheErrorReason.EC_LOAD_FAILED)
++                self.pending_cache_error_reasons[req_id] = {CacheErrorReason.EC_LOAD_FAILED.value}
 
-R5  rust/src/server/src/grpc/convert.rs
-- error.code == RequestError::CACHE_LOAD_FAILED && !error.reasons.is_empty()
-+ !error.reasons.is_empty()
+P4
+--- a/vllm/v1/core/sched/scheduler.py
++++ b/vllm/v1/core/sched/scheduler.py
+@@ -2343 +2343 @@
+-            request.request_id, CacheErrorReason.ENCODER_INPUT_UNAVAILABLE
++            request.request_id, CacheErrorReason.ENCODER_CACHE_SIZE_MISMATCH
 
-R6  rust/src/server/src/grpc/convert.rs
-- error.code == RequestError::CACHE_LOAD_FAILED && !error.reasons.is_empty()
-+ error.code == RequestError::CACHE_LOAD_FAILED
+P5
+--- a/vllm/outputs.py
++++ b/vllm/outputs.py
+@@ -33,0 +34 @@
++        CacheErrorReason.ENCODER_CACHE_SIZE_MISMATCH,
 
-R7  rust/src/server/src/grpc/inference.rs
-- && !failed_before_first_token
-+ && true
+P6
+--- a/vllm/outputs.py
++++ b/vllm/outputs.py
+@@ -56 +56 @@
+-            retryable=bool(reasons) and reasons <= _RETRYABLE_CACHE_ERROR_REASONS,
++            retryable=reasons <= _RETRYABLE_CACHE_ERROR_REASONS,
 
-R8  rust/src/server/src/grpc/inference.rs
-- f.usage.output_token_count == 0
--                         && matches!(f.finish_reason, FinishReason::Error(_))
-+ f.usage.output_token_count == 0
+P7
+--- a/vllm/v1/core/sched/scheduler.py
++++ b/vllm/v1/core/sched/scheduler.py
+@@ -3065 +3065 @@
+-                        error=self.pending_request_errors[request.request_id],
++                        error=None,
 
-R9  rust/src/server/src/grpc/inference.rs
-- f.usage.output_token_count == 0
--                         && matches!(f.finish_reason, FinishReason::Error(_))
-+ matches!(f.finish_reason, FinishReason::Error(_))
+P8
+--- a/vllm/v1/core/sched/scheduler.py
++++ b/vllm/v1/core/sched/scheduler.py
+@@ -3046 +3046 @@
+-            if req_id not in self.pending_request_errors:
++            if reasons:
 
-R10  rust/src/engine-core-client/src/protocol/output.rs
-- #[serde(default)]
--     pub reasons:
-+ #[serde(skip_deserializing)]
-+     pub reasons:
+P9
+--- a/vllm/v1/engine/output_processor.py
++++ b/vllm/v1/engine/output_processor.py
+@@ -947 +947,2 @@
+-                    # Track per-request stats
++                    if error is not None and error.code == CACHE_LOAD_FAILED:
++                        continue
+
+P10
+--- a/vllm/v1/engine/output_processor.py
++++ b/vllm/v1/engine/output_processor.py
+@@ -1028 +1028 @@
+-        if metrics.first_token_ts:
++        if True:
+
+P11
+--- a/vllm/v1/engine/output_processor.py
++++ b/vllm/v1/engine/output_processor.py
+@@ -814 +814 @@
+-                and (error.code != CACHE_LOAD_FAILED or req_state.detokenizer is None)
++                and True
+
+P12
+--- a/vllm/v1/engine/output_processor.py
++++ b/vllm/v1/engine/output_processor.py
+@@ -859 +859 @@
+-            if req_state.is_prefilling:
++            if req_state.is_prefilling and error is None:
+
+P13
+--- a/vllm/v1/engine/output_processor.py
++++ b/vllm/v1/engine/output_processor.py
+@@ -814 +814 @@
+-                and (error.code != CACHE_LOAD_FAILED or req_state.detokenizer is None)
++                and error.code != CACHE_LOAD_FAILED
+
+P14
+--- a/vllm/v1/engine/output_processor.py
++++ b/vllm/v1/engine/output_processor.py
+@@ -822,0 +823 @@
++                    CACHE_LOAD_FAILED,
+
+P15
+--- a/vllm/v1/engine/output_processor.py
++++ b/vllm/v1/engine/output_processor.py
+@@ -824 +823,0 @@
+-                    "engine_shutting_down",
+
+P16
+--- a/vllm/v1/metrics/stats.py
++++ b/vllm/v1/metrics/stats.py
+@@ -553 +553 @@
+-        if output.events is not None:
++        if output.events is not None and output.new_token_ids:
+
+P17
+--- a/vllm/v1/metrics/stats.py
++++ b/vllm/v1/metrics/stats.py
+@@ -506 +506 @@
+-    return end - start if 0 < start <= end else 0.0
++    return end - start
+
+R1
+--- a/rust/src/server/src/grpc/convert.rs
++++ b/rust/src/server/src/grpc/convert.rs
+@@ -432 +432 @@
+-    if error.code == RequestError::CACHE_LOAD_FAILED && !error.reasons.is_empty() {
++    if false {
+
+R2
+--- a/rust/src/server/src/grpc/convert.rs
++++ b/rust/src/server/src/grpc/convert.rs
+@@ -441 +441 @@
+-                    serde_json::to_string(&error.reasons).unwrap(),
++                    serde_json::to_string(&error.reasons[..1]).unwrap(),
+
+R3
+--- a/rust/src/server/src/grpc/convert.rs
++++ b/rust/src/server/src/grpc/convert.rs
+@@ -423 +423 @@
+-        tonic::Code::Internal
++        tonic::Code::Unavailable
+
+R4
+--- a/rust/src/server/src/grpc/convert.rs
++++ b/rust/src/server/src/grpc/convert.rs
+@@ -432 +432 @@
+-    if error.code == RequestError::CACHE_LOAD_FAILED && !error.reasons.is_empty() {
++    if true {
+
+R5
+--- a/rust/src/server/src/grpc/convert.rs
++++ b/rust/src/server/src/grpc/convert.rs
+@@ -432 +432 @@
+-    if error.code == RequestError::CACHE_LOAD_FAILED && !error.reasons.is_empty() {
++    if !error.reasons.is_empty() {
+
+R6
+--- a/rust/src/server/src/grpc/convert.rs
++++ b/rust/src/server/src/grpc/convert.rs
+@@ -432 +432 @@
+-    if error.code == RequestError::CACHE_LOAD_FAILED && !error.reasons.is_empty() {
++    if error.code == RequestError::CACHE_LOAD_FAILED {
+
+R7
+--- a/rust/src/server/src/grpc/inference.rs
++++ b/rust/src/server/src/grpc/inference.rs
+@@ -357 +357 @@
+-                    && !failed_before_first_token
++                    && true
+
+R8
+--- a/rust/src/server/src/grpc/inference.rs
++++ b/rust/src/server/src/grpc/inference.rs
+@@ -353 +352,0 @@
+-                        && matches!(f.finish_reason, FinishReason::Error(_))
+
+R9
+--- a/rust/src/server/src/grpc/inference.rs
++++ b/rust/src/server/src/grpc/inference.rs
+@@ -352,2 +352 @@
+-                    f.usage.output_token_count == 0
+-                        && matches!(f.finish_reason, FinishReason::Error(_))
++                    matches!(f.finish_reason, FinishReason::Error(_))
+
+R10
+--- a/rust/src/engine-core-client/src/protocol/output.rs
++++ b/rust/src/engine-core-client/src/protocol/output.rs
+@@ -190 +190 @@
+-    #[serde(default)]
++    #[serde(skip_deserializing)]
+
+R11
+--- a/rust/src/server/src/error.rs
++++ b/rust/src/server/src/error.rs
+@@ -245 +245 @@
+-        Some(error) if error.retryable && error.code != RequestError::CACHE_LOAD_FAILED => {
++        Some(error) if error.retryable => {
+
+R12
+--- a/rust/src/remote-llm/src/lib.rs
++++ b/rust/src/remote-llm/src/lib.rs
+@@ -419 +419 @@
+-    if let Some(error) = cache_error_from_status(&status) {
++    if let Some(error) = None::<RequestError> {
+
+R13
+--- a/rust/src/remote-llm/src/lib.rs
++++ b/rust/src/remote-llm/src/lib.rs
+@@ -399 +399 @@
+-        Code::Internal => false,
++        Code::Internal => true,
+
+R14
+--- a/rust/src/llm/src/encode.rs
++++ b/rust/src/llm/src/encode.rs
+@@ -264 +264 @@
+-                    self.settle_metrics(received_at, Some(FinishReason::Error(error.clone())));
++                    self.settle_metrics(received_at, None);
+
+R15
+--- a/rust/src/llm/src/request_metrics.rs
++++ b/rust/src/llm/src/request_metrics.rs
+@@ -367 +367,2 @@
+-                RequestError::ENGINE_PAUSED
++                RequestError::CACHE_LOAD_FAILED
++                    | RequestError::ENGINE_PAUSED
+
+R16
+--- a/rust/src/llm/src/request_metrics.rs
++++ b/rust/src/llm/src/request_metrics.rs
+@@ -368 +367,0 @@
+-                    | RequestError::ENGINE_SHUTTING_DOWN
