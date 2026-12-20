@@ -10,7 +10,7 @@ sudo apt-get update
 sudo apt-get upgrade --yes
 
 echo "==> Installing required packages and useful development tools"
-sudo apt-get install --yes python3-full ripgrep starship
+sudo apt-get install --yes file python3-full ripgrep starship
 sudo apt-get install --yes build-essential ccache cmake ninja-build python3-dev
 
 echo "==> Configuring Starship"
