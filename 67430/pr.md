@@ -17,7 +17,7 @@ The Python output processor records completion metrics and traces for execution 
 ### Result
 
 - EC, KV and missing-input failures return `UNAVAILABLE`. Size mismatches remain non-retryable, including alongside EC failure.
-- Retryable KV and EC load failures previously returned HTTP 500. Both the Python and Rust HTTP servers now return 503 (Service Unavailable) for these failures before the response starts.
+- Before the HTTP response starts, the Python and Rust servers now return HTTP 503 instead of 500 for retryable KV and EC load failures. Once a stream has started on `/v1/completions` or `/v1/chat/completions`, the HTTP status remains 200 and the server reports the failure in a server-sent event (SSE) with `error.code` set to `503`.
 - Unary and streaming clients receive both reasons when EC and KV fail together. Engine-pause and validation errors do not acquire cache details.
 - Successful zero-token streams still send prompt metadata first, as do streams where the first token arrives with an error.
 - 460 targeted Python tests, the server metrics test and 1,108 Rust tests passed. Tests caught all 20 behavioral mutations. See below for the GPU and tokenizer limitations.
