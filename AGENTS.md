@@ -2,42 +2,57 @@
 
 ## Workspace layout
 
-The project root at `/workspaces/vllm/` is a plain directory containing two sibling Git repositories:
+The outer folder is a plain directory containing sibling Git repositories.
 
-- `/workspaces/vllm/vllm/` is the vLLM repository. Run source Git commands, inspect diffs, and make source changes there.
-- `/workspaces/vllm/workspace/` owns the devcontainer configuration, documentation, and local experiments. Experiments live directly in this repository and do not belong to the vLLM repository unless a task explicitly moves the work there.
+- `vllm/` contains the upstream checkout. Run source Git commands, review diffs and make upstream changes there. Read the checkout’s applicable `AGENTS.md` and `CONTRIBUTING.md` files first.
+- `workspace/` owns the dev container configuration, editor settings, setup scripts, notes and local experiments. Keep experiments here unless explicitly asked to move them upstream.
 
-`setup.sh` links configuration from the workspace repository into the project root. The script defines which links are managed.
+`workspace/setup.sh` manages links from the outer folder to files in `workspace/`. Keep the repositories side by side. Do not nest the source checkout inside `workspace/` or add it as a submodule.
 
-Keep the two repositories as siblings; do not turn the source checkout into a submodule or nest it inside the workspace repository.
+## README.md
 
-## Devcontainer setup
+Read the README for setup, commands and checks. Keep a development README short and focused on how to work with the project. Use examples that work across agents and models. Prefer short lists over long tables. Keep session notes and implementation details out.
 
-Install tools, toolchains, and dependencies. Keep setup quick, safe to rerun, and clear about progress. Prefer cached image layers or Features for tools; use `postCreateCommand` for checkout-dependent installation. Reuse existing environments and caches.
+Apply these README rules to `workspace/README.md`. Keep issue-specific commands and investigation notes in the corresponding issue directory.
 
-Our workspace policy: builds, tests, benchmarks, and application startup are manual developer commands, including any hidden in install scripts. Keep them out of container lifecycle hooks. Follow the [official lifecycle reference](https://containers.dev/implementors/json_reference/#lifecycle-scripts) when choosing hooks.
+### Work overview
 
-## README work overview
+Place **Work overview** after the introduction and before setup or commands. List **Open pull requests**, **Actioned pull requests**, **Open issues** and **Closed issues** in that order. Omit empty subsections and omit the overview when empty. Keep linked entries brief, connect pull requests to issues, verify status before moving entries and preserve history.
 
-The overview tracks only issues and pull requests submitted by Pablo (`pupeno`). Verify authorship before adding an entry. Investigating, reproducing, or planning to work on someone else’s issue does not make it an overview entry. Link others’ issues as context within Pablo’s PR entries when relevant; keep investigation notes and reproductions in their issue directories.
+### Common commands
 
-Place **Work overview** after the introduction, before Setup or commands. Order subsections: **Open pull requests**, **Actioned pull requests**, **Open issues**, **Closed issues**. Omit empty subsections; omit the overview when all are empty. Keep linked entries brief and current, connect PRs to issues, and verify status before moving entries. Preserve history.
+Keep a copyable **Common commands** section in workflow order. Cover preparation and activation, builds and rebuilds, running, tests and checks, then benchmarks where relevant. Introduce each block with a short description, including prerequisites and timing when useful. Use headings only for groups of commands. Update the section when general workflows change, including commands moved out of container setup.
 
-## README common commands
+## Temporary files
 
-The top-level README contains only general workspace commands. Keep issue-specific reproduction, demonstration, experiment, and test commands in the relevant issue directory’s README or scripts. Adding work on an issue must not add commands to the top-level README; the instruction to update the cheat sheet applies only to changes in general workspace workflows.
-
-Keep a copyable **Common commands** cheat sheet in the README (the workspace README when separate from upstream), ordered by workflow: environment activation and required preparation, initial build and rebuilds, running, tests and checks, then benchmarks where relevant.
-
-Introduce each README command block with a short description in plain text. Keep the block free of comments so it can be copied directly. Use Markdown headings only when a group of commands needs its own section. Mention prerequisites or timing in the description when they matter. Update the cheat sheet alongside workflow changes, including commands moved out of container setup.
-
-## Markdown formatting
-
-Match how the rest of the Markdown file wraps paragraphs. If it uses one physical line per paragraph, do the same; do not insert line breaks to satisfy a code line-length limit. For new files, follow the closest comparable Markdown file.
+- Use the system `/tmp` for disposable examples, logs, screenshots and scratch work. Clean up your own files. Prefer showing changes through the Git diff.
+- The repository’s `tmp/` belongs to the user. Leave existing files and directories untouched unless asked. Only add requested artifacts or uncommitted inputs that must survive a reboot.
 
 ## Runnable scripts
 
 Give each standalone script an appropriate shebang (for example, `#!/usr/bin/env python` for Python) and set its executable bit with `chmod +x`. Show the direct invocation, such as `./script.py`. If the script needs a virtual environment, include activation in the once-per-shell setup.
+
+## Presenting commands to the user
+
+Separate setup (working directory, environment activation, persistent exports) from repeatable work in separately labeled code blocks. Distinguish once-per-environment preparation from once-per-shell setup. Omit setup already satisfied. Keep command-specific environment assignments with the work command.
+
+Put descriptions, prerequisites, and explanations outside code blocks. Snippets should contain only commands, without comments, so the copy button copies exactly what the user should run. Repeating work with shell history should not repeat setup.
+
+## Missing tools
+
+If a required command is missing, use a workaround to complete the task. Afterwards, tell the user which tool was missing and why it was needed so they can add it to `.devcontainer/`.
+
+## Markdown formatting
+
+Match the file’s paragraph wrapping. If it uses one physical line per paragraph, keep that style even when a paragraph exceeds the code line-length limit. For new files, follow the closest comparable Markdown file.
+
+## User questions
+
+When the user asks a question, answer it. Make changes only if the user also asks for them. This includes questions about earlier decisions and reports of potential problems.
+
+## Work overview authorship
+
+The overview tracks only issues and pull requests submitted by Pablo (`pupeno`). Verify authorship before adding an entry. Investigating, reproducing, or planning to work on someone else’s issue does not make it an overview entry. Link others’ issues as context within Pablo’s PR entries when relevant; keep investigation notes and reproductions in their issue directories.
 
 ## Reproduction scripts
 
@@ -93,20 +108,10 @@ Write the experiment's `mutations.txt` in two sections:
   test commands, and enough detail to repeat each run independently. Keep
   exploratory history and discarded mutations out of the report.
 
-## Presenting commands to the user
-
-Separate setup (working directory, environment activation, persistent exports) from repeatable work in separately labeled code blocks. Distinguish once-per-environment preparation from once-per-shell setup; omit setup already satisfied. Keep command-specific environment assignments with the work command.
-
-Put descriptions, prerequisites, and explanations outside code blocks. Snippets should contain only commands, without comments, so the copy button copies exactly what the user should run. Repeating work with shell history should not repeat setup.
-
-## Running utilities
-
-If a required command is missing, use a workaround to complete the task. Afterwards, report the missing tool so it can be added to devcontainer setup.
-
 ## vLLM build
 
 For vLLM, install the Rust toolchain during setup; document `./tools/build_rust.sh --debug` as the manual build command.
 
-## User questions
+## Learning repository
 
-When the user asks a question, answer it. Make changes only if they also asks for them. Apply this rule to questions about previous work, including questions that challenge a decision or point out a problem.
+If the outer folder contains a separate `learning/` checkout, follow `learning/CODEX_ENTRYPOINT.md` for teaching tasks.
