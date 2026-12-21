@@ -2,7 +2,7 @@
 
 ### Motivation
 
-vLLM uses `vllm_xargs` in its OpenAI-compatible API and `extra_args` internally. Rust sampling parameters still used `vllm_xargs`. This PR builds on #71961.
+Rust Render emitted custom arguments as `sampling_params.vllm_xargs`. Python Generate silently dropped them because it expects `sampling_params.extra_args`.
 
 ### Modifications
 
@@ -10,20 +10,21 @@ Rename the Rust sampling field to `extra_args` to match Python. Accept `vllm_xar
 
 ### Result
 
-Rust Render now emits `sampling_params.extra_args`, matching Python Generate’s field name.
+Rust Render now emits `sampling_params.extra_args`, so Python Generate preserves custom arguments.
 
 <details>
 <summary>Validation</summary>
 
-Tested the refactor on top of `72fb127057`, the head of #71961. Run from `rust/`.
+I tested commit `1275ffae7f`. Run from `rust/`.
 
 ```bash
 cargo test --locked --workspace --all-features --no-fail-fast -j 8
 cargo test --locked --workspace --all-features --lib --no-fail-fast -j 8 -- --ignored --test-threads=1
 cargo clippy --locked --workspace --all-targets --all-features -j 8 -- -D warnings
+cargo fmt --all -- --check
 ```
 
-The workspace suite passed all 3,199 enabled tests. All 13 opt-in library tests passed in a separate run. Formatting, pre-commit and Clippy passed.
+All 3,516 enabled workspace tests passed. All 13 opt-in library tests passed separately. Clippy, formatting and pre-commit checks on the PR files passed.
 
 </details>
 
