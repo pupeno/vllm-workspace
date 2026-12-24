@@ -13,17 +13,6 @@ echo "==> Installing required packages and useful development tools"
 sudo apt-get install --yes file python3-full ripgrep starship
 sudo apt-get install --yes build-essential ccache cmake ninja-build python3-dev
 
-echo "==> Configuring Starship"
-grep -qxF 'eval "$(starship init bash)"' "$HOME/.bashrc" || echo 'eval "$(starship init bash)"' >> "$HOME/.bashrc"
-grep -qxF 'eval "$(starship init zsh)"' "$HOME/.zshrc" || echo 'eval "$(starship init zsh)"' >> "$HOME/.zshrc"
-mkdir -p "$HOME/.config"
-if [ ! -f "$HOME/.config/starship.toml" ]; then
-    cp "$workspace_dir/.devcontainer/starship.toml" "$HOME/.config/starship.toml"
-fi
-
-echo "==> Installing Codex and Claude Code"
-npm install -g --allow-scripts=@anthropic-ai/claude-code @openai/codex @anthropic-ai/claude-code
-
 echo "==> Installing uv"
 command -v uv >/dev/null 2>&1 || curl -LsSf https://astral.sh/uv/install.sh | sh
 export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"

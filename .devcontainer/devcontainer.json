@@ -1,52 +1,56 @@
 {
+    // Display name in VS Code. Set the Docker hostname separately below.
     "name": "${localWorkspaceFolderBasename}",
+
+    // Published Ubuntu base with the vscode user and common development tools.
     "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
 
     "workspaceMount": "source=${localWorkspaceFolder},target=/workspaces/vllm,type=bind",
     "workspaceFolder": "/workspaces/vllm",
 
     "features": {
-        // Install node.
+        // Provide Node.js and npm to run JavaScript tools and install packages.
         "ghcr.io/devcontainers/features/node:1": { "version": "lts" },
-        // Install the GitHub CLI.
-        "ghcr.io/devcontainers/features/github-cli:1": {},
-        // CUDA 13.2 is compatible with glibc 2.43 and matches PyTorch.
+        // Install the CUDA Toolkit to compile CUDA code with nvcc.
         "ghcr.io/devcontainers/features/nvidia-cuda:3": {
             "installToolkit": true,
             "cudaVersion": "13.2",
             "installCudnn": true,
             "installCudnnDev": true
-        }
+        },
+        // Use gh to authenticate with GitHub and manage issues and pull requests.
+        "ghcr.io/devcontainers/features/github-cli:1": {}
     },
 
-    // Sets the hostname, exposes the host GPU(s), and gives PyTorch enough
-    // shared memory for multiprocessing and tensor-parallel workloads.
     "runArgs": [
-        "--hostname", "${localWorkspaceFolderBasename}",
-        "--runtime", "nvidia",
+        // Give each checkout a distinct Docker container name based on its folder.
+        "--name", "${localWorkspaceFolderBasename}_devcontainer-dev-1",
+        // Give the container access to all NVIDIA GPUs on the host.
         "--gpus", "all",
-        "--ipc", "host"
+        // Use the host IPC namespace for PyTorch multiprocessing.
+        "--ipc", "host",
+        // Make the project recognizable in shell prompts and logs.
+        "--hostname", "${localWorkspaceFolderBasename}"
     ],
 
-    "mounts": [
-        // Each uniquely named outer workspace folder gets its own home volume.
-        // Config and model caches survive a rebuild.
-        "source=${localWorkspaceFolderBasename}-home,target=/home/vscode,type=volume"
-    ],
+    // Run both the container and its development tools as the same non-root user.
+    "containerUser": "vscode",
+    "remoteUser": "vscode",
 
     "containerEnv": {
         "CUDA_DEVICE_ORDER": "PCI_BUS_ID"
     },
 
     "remoteEnv": {
+        // Tell build tools where to find the CUDA Toolkit.
         "CUDA_HOME": "/usr/local/cuda",
+        // Make CUDA commands such as nvcc available in VS Code terminals and tasks.
         "PATH": "/home/vscode/.cargo/bin:/usr/local/cuda/bin:${containerEnv:PATH}",
         "MAX_JOBS": "8"
     },
 
     "customizations": {
         "vscode": {
-            "extensions": ["rust-lang.rust-analyzer"],
             "settings": {
                 "rust-analyzer.linkedProjects": [
                     "${containerWorkspaceFolder}/vllm/rust/Cargo.toml",
@@ -56,6 +60,7 @@
         }
     },
 
-    "postCreateCommand": ".devcontainer/post-create.sh",
-    "remoteUser": "vscode"
+    // Dev Containers runs this script once after creating the container.
+    "postCreateCommand": ["./.devcontainer/post-create.sh"],
+    "waitFor": "postCreateCommand"
 }
