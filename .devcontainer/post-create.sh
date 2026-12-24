@@ -5,7 +5,7 @@ set -euo pipefail
 
 workspace_dir="$PWD"
 
-echo "==> Upgrading packages"
+echo "==> Upgrading OS packages"
 sudo apt-get update
 sudo apt-get upgrade --yes
 

@@ -11,31 +11,35 @@
     "features": {
         // Provide Node.js and npm to run JavaScript tools and install packages.
         "ghcr.io/devcontainers/features/node:1": { "version": "lts" },
+        // Use gh to authenticate with GitHub and manage issues and pull requests.
+        "ghcr.io/devcontainers/features/github-cli:1": {},
         // Install the CUDA Toolkit to compile CUDA code with nvcc.
         "ghcr.io/devcontainers/features/nvidia-cuda:3": {
             "installToolkit": true,
             "cudaVersion": "13.2",
             "installCudnn": true,
             "installCudnnDev": true
-        },
-        // Use gh to authenticate with GitHub and manage issues and pull requests.
-        "ghcr.io/devcontainers/features/github-cli:1": {}
+        }
     },
 
     "runArgs": [
         // Give each checkout a distinct Docker container name based on its folder.
         "--name", "${localWorkspaceFolderBasename}_devcontainer-dev-1",
+        // Identify each checkout by its folder name in shell prompts and logs.
+        "--hostname", "${localWorkspaceFolderBasename}",
         // Give the container access to all NVIDIA GPUs on the host.
         "--gpus", "all",
         // Use the host IPC namespace for PyTorch multiprocessing.
-        "--ipc", "host",
-        // Make the project recognizable in shell prompts and logs.
-        "--hostname", "${localWorkspaceFolderBasename}"
+        "--ipc", "host"
     ],
 
     // Run both the container and its development tools as the same non-root user.
     "containerUser": "vscode",
     "remoteUser": "vscode",
+
+    // Dev Containers runs this script once after creating the container.
+    "postCreateCommand": ["./.devcontainer/post-create.sh"],
+    "waitFor": "postCreateCommand",
 
     "containerEnv": {
         "CUDA_DEVICE_ORDER": "PCI_BUS_ID"
@@ -58,9 +62,5 @@
                 ]
             }
         }
-    },
-
-    // Dev Containers runs this script once after creating the container.
-    "postCreateCommand": ["./.devcontainer/post-create.sh"],
-    "waitFor": "postCreateCommand"
+    }
 }
