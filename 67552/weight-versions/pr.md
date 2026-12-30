@@ -61,6 +61,7 @@ Both RPCs already receive the spans collected by the Rust text layer (#66780). T
 - [x] **Testing and Validation:** Validates the change and ensures any added tests are meaningful and reliable, with CI coverage or documented CI resource constraints and validation performed outside CI.
 - [x] **Code Quality and Style:** Keeps code and comments clear and concise, and updates relevant documentation and examples.
 - [x] **Pull Request Contents:** Includes a brief summary and relevant links, supports claims with evidence, explains root causes and implementation trade-offs, and follows the contributing guide.
+
 </details>
 
 **BEFORE SUBMITTING, PLEASE READ <https://docs.vllm.ai/en/latest/contributing>** (anything written below this line will be removed by GitHub Actions)

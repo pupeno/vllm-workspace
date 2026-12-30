@@ -44,10 +44,10 @@ grpcurl -plaintext -import-path rust/proto -proto inference.proto -d '{
 
 The generated tokens are in `outputs.tokenIds`. The reason generation ended is in `outputs.finishInfo.finishReason`. The live comparison used these frontend revisions before the rebase.
 
-| Frontend revision | `tokenIds` | `finishReason` |
-| --- | --- | --- |
-| Parent (`3d7020db2e`) | `[7, 7, 7, 7, 7, 7, 7, 7]` | `LENGTH` |
-| Feature (`9571664b1f`) | `[7, 7, 7]` | `REPETITION` |
+| Frontend revision      | `tokenIds`                 | `finishReason` |
+| ---------------------- | -------------------------- | -------------- |
+| Parent (`3d7020db2e`)  | `[7, 7, 7, 7, 7, 7, 7, 7]` | `LENGTH`       |
+| Feature (`9571664b1f`) | `[7, 7, 7]`                | `REPETITION`   |
 
 </details>
 
@@ -107,6 +107,7 @@ test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 - [x] **Testing and Validation:** Validates the change and ensures any added tests are meaningful and reliable, with CI coverage or documented CI resource constraints and validation performed outside CI.
 - [x] **Code Quality and Style:** Keeps code and comments clear and concise, and updates relevant documentation and examples.
 - [x] **Pull Request Contents:** Includes a brief summary and relevant links, supports claims with evidence, explains root causes and implementation trade-offs, and follows the contributing guide.
+
 </details>
 
 **BEFORE SUBMITTING, PLEASE READ <https://docs.vllm.ai/en/latest/contributing>** (anything written below this line will be removed by GitHub Actions)

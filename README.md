@@ -27,30 +27,29 @@ It keeps the devcontainer configuration, experiments, and documentation together
 - [#76059 - Let HTTP clients identify retryable cache failures during generation and streaming](https://github.com/vllm-project/vllm/issues/76059).
 - [#76061 - Offline `LLM.embed()` raises a detokenizer assertion after a KV cache load failure](https://github.com/vllm-project/vllm/issues/76061).
 
-## Setup
+## Initial setup
 
-Complete NVIDIA's [host driver and container-toolkit setup](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) to expose the GPU.
+Set up the NVIDIA driver and [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) on the host so the container can use the GPU.
 
-Clone the workspace and run its setup script:
+With Git and Python 3 installed on the host, clone the workspace and set up the `vllm/` checkout.
 
 ```bash
 mkdir vllm
 git clone https://github.com/pupeno/vllm-workspace.git vllm/workspace
-vllm/workspace/setup.sh
+./vllm/workspace/setup_third_party_workspace.py
 ```
 
-Open the outer `vllm/` directory in an editor with devcontainer support, then reopen it in its devcontainer.
+Open the outer `vllm/` directory in your editor and reopen it in its dev container.
 
+## Development
 
-## Common Commands
-
-Enter the vLLM checkout.
+In each dev container shell, enter the vLLM checkout.
 
 ```bash
 cd /workspaces/vllm/vllm
 ```
 
-Bash and Zsh in the devcontainer load Cargo and activate the Python venv automatically. For manual setup, run:
+Bash and Zsh load Cargo and activate the Python environment automatically. If needed, load both manually once per shell.
 
 ```bash
 source "$HOME/.cargo/env"
@@ -91,7 +90,9 @@ Serve the same model with the Rust frontend and gRPC enabled.
 VLLM_USE_RUST_FRONTEND=1 vllm serve Qwen/Qwen2.5-1.5B-Instruct --host 127.0.0.1 --grpc-port 50051
 ```
 
-Run a test file.
+## Tests and checks
+
+Run the version tests.
 
 ```bash
 python -m pytest tests/test_version.py -v

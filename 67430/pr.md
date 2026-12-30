@@ -18,7 +18,7 @@ Gateways can identify cache failures by checking for a `google.rpc.ErrorInfo` de
 The table covers generation requests sent directly to a worker. The HTTP columns apply before the response starts. HTTP status alone cannot tell a gateway whether to rebuild cache data.
 
 | Failure | gRPC status | Python HTTP | Rust HTTP | Retryable? | Possible recovery |
-| --- | --- | ---: | ---: | --- | --- |
+| --- | --- | --: | --: | --- | --- |
 | `KV_LOAD_FAILED` | `UNAVAILABLE` | 500 | 500 | Yes | Rerun prefill |
 | `EC_LOAD_FAILED` | `UNAVAILABLE` | 500 | 500 | Yes | Rerun encode |
 | `ENCODER_INPUT_UNAVAILABLE` | `UNAVAILABLE` | 500 | 500 | Yes | Restore the missing input or cache data |
@@ -208,6 +208,7 @@ The tests exercise shutdown rejection and frontend accounting separately. I did 
 - [x] **Testing and Validation:** Validates the change and ensures any added tests are meaningful and reliable, with CI coverage or documented CI resource constraints and validation performed outside CI.
 - [x] **Code Quality and Style:** Keeps code and comments clear and concise, and updates relevant documentation and examples.
 - [x] **Pull Request Contents:** Includes a brief summary and relevant links, supports claims with evidence, explains root causes and implementation trade-offs, and follows the contributing guide.
+
 </details>
 
 **BEFORE SUBMITTING, PLEASE READ <https://docs.vllm.ai/en/latest/contributing>** (anything written below this line will be removed by GitHub Actions)

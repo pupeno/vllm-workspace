@@ -2,8 +2,7 @@
 
 ## Overview
 
-Add an optional `stream_interval` field to `GenerateRequest` so Rust frontend gRPC clients can request larger token batches from `vllm.Inference.GenerateStream`.
-This addresses the stream interval item in #67552. A gRPC client can set `stream_interval: Some(4)` on a Rust `GenerateRequest` passed to `generate_stream`.
+Add an optional `stream_interval` field to `GenerateRequest` so Rust frontend gRPC clients can request larger token batches from `vllm.Inference.GenerateStream`. This addresses the stream interval item in #67552. A gRPC client can set `stream_interval: Some(4)` on a Rust `GenerateRequest` passed to `generate_stream`.
 
 ## Claims
 
@@ -22,22 +21,22 @@ I applied 16 behavioral mutations one at a time. The tests caught all 16.
 <details>
 <summary>Behavioral mutations caught</summary>
 
-* Discard every validated gRPC interval before submitting the request.
-* Replace every positive gRPC interval with four.
-* Treat an omitted gRPC interval as an explicitly supplied zero and reject the request.
-* Silently treat an explicitly supplied zero as an omitted interval.
-* Reject one even though it is the smallest valid gRPC interval.
-* Truncate the requested interval to 16 bits before validation.
-* Return an internal server error for a zero interval.
-* Skip stream interval validation on unary `Generate` requests so an explicit zero succeeds.
-* Allow a request to lower the configured server interval.
-* Use one for omitted intervals even when the server is configured with a larger interval.
-* Select the smaller of the request and server intervals when the request asks for larger batches.
-* Buffer the first engine output until the token threshold is reached.
-* Wait for more than the requested number of tokens before sending a batch.
-* Count engine outputs instead of generated tokens when deciding whether to flush a batch.
-* Leave a partially buffered final batch undelivered when generation finishes below the threshold.
-* Keep the previous batch's token count after flushing so later batches are sent too early.
+- Discard every validated gRPC interval before submitting the request.
+- Replace every positive gRPC interval with four.
+- Treat an omitted gRPC interval as an explicitly supplied zero and reject the request.
+- Silently treat an explicitly supplied zero as an omitted interval.
+- Reject one even though it is the smallest valid gRPC interval.
+- Truncate the requested interval to 16 bits before validation.
+- Return an internal server error for a zero interval.
+- Skip stream interval validation on unary `Generate` requests so an explicit zero succeeds.
+- Allow a request to lower the configured server interval.
+- Use one for omitted intervals even when the server is configured with a larger interval.
+- Select the smaller of the request and server intervals when the request asks for larger batches.
+- Buffer the first engine output until the token threshold is reached.
+- Wait for more than the requested number of tokens before sending a batch.
+- Count engine outputs instead of generated tokens when deciding whether to flush a batch.
+- Leave a partially buffered final batch undelivered when generation finishes below the threshold.
+- Keep the previous batch's token count after flushing so later batches are sent too early.
 
 </details>
 
@@ -89,6 +88,7 @@ The protobuf field is optional so the gRPC handler can distinguish omission from
 - [x] **Testing and Validation:** Validates the change and ensures any added tests are meaningful and reliable, with CI coverage or documented CI resource constraints and validation performed outside CI.
 - [x] **Code Quality and Style:** Keeps code and comments clear and concise, and updates relevant documentation and examples.
 - [x] **Pull Request Contents:** Includes a brief summary and relevant links, supports claims with evidence, explains root causes and implementation trade-offs, and follows the contributing guide.
+
 </details>
 
 **BEFORE SUBMITTING, PLEASE READ <https://docs.vllm.ai/en/latest/contributing>** (anything written below this line will be removed by GitHub Actions)
