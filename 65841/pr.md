@@ -9,7 +9,8 @@ The Rust gRPC worker rejects `num_sequences > 1`, so gateways have to send the s
 Set `sampling.num_sequences` to request multiple outputs from one prompt. Both RPCs reuse the Rust frontend’s parallel sampling and enforce the same sequence limit as HTTP.
 
 - `Generate` returns all `sequences` in index order. Existing clients still get the first result in `outputs`.
-- `GenerateStream` sends prompt information once, then returns each indexed chunk in both `outputs` and `sequences`. Each sequence finishes independently.
+- `GenerateStream` sends prompt information once and returns each indexed chunk in both `outputs` and `sequences`. Each sequence finishes independently.
+- With `--enable-prefill-progress`, `PrefillProgress.index` matches `SequenceOutput.index` so clients can track each sequence independently.
 
 The streaming work overlaps with #66078. This PR supports both RPCs with the same `sequences` field.
 
@@ -17,7 +18,7 @@ The streaming work overlaps with #66078. This PR supports both RPCs with the sam
 
 - I tested `num_sequences=2` with Qwen2.5-1.5B-Instruct on my RTX 3090. Before this change, both RPCs returned `INVALID_ARGUMENT`. After the change, both returned sequence indices 0 and 1.
 - Both RPCs cancel unfinished sequences on error or disconnect, even when an earlier sequence is still pending.
-- All 850 Rust server and remote client library tests passed. The tests caught nine mutations.
+- All 1,031 Rust server and remote client library tests passed both in parallel and serially. All three remote generation integration tests passed. The parallel sampling tests caught 13 mutations.
 
 ---
 
@@ -26,7 +27,7 @@ The streaming work overlaps with #66078. This PR supports both RPCs with the sam
 <details>
 <summary>Reproduce with the worker gRPC API</summary>
 
-From the repository root with the vLLM environment active, start the Rust frontend at commit `bc0d9872d0`.
+From the repository root with the vLLM environment active, start the Rust frontend at commit `f226ae4ee8`.
 
 ```bash
 CUDA_VISIBLE_DEVICES=0 cargo run --locked --manifest-path rust/Cargo.toml -p vllm-cmd --bin vllm-rs -- serve Qwen/Qwen2.5-1.5B-Instruct --host 127.0.0.1 --port 8001 --grpc-port 50052 --max-model-len 1024 -- --gpu-memory-utilization 0.25 --enforce-eager
@@ -53,48 +54,65 @@ done
 <details>
 <summary>Cache accounting</summary>
 
-Like Python, `Generate` reports the lowest cached token count and takes both cache counts from that sequence. Ties use the lowest sequence index to keep the response deterministic. Python uses the first sequence observed. `GenerateStream` reports the first available counts so it can send the prompt immediately.
+`Generate` builds `PromptInfo` once using sequence 0’s prompt token IDs and logprobs. Like Python, it takes both cache counts from the sequence with the fewest cached tokens. Ties use the lowest sequence index to keep the response deterministic. Python uses the first sequence observed. `GenerateStream` reports the first available counts so it can send the prompt immediately.
 
 </details>
 
 <details>
 <summary>Test commands and results</summary>
 
-Run the six added or modified tests from the repository root at `bc0d9872d00b3f2de5f4ab8e376f7d93744a17b4`.
+I ran the following commands from the repository root at `f226ae4ee8e8154292b5ad347be7a706b43e611d`. The six parallel sampling tests and the single-sequence unary test passed.
 
 ```bash
 cargo test --locked --manifest-path rust/Cargo.toml -p vllm-server --lib -- grpc::tests::parallel_sampling:: grpc::tests::unary_generate_returns_collected_text
 ```
 
 ```text
-test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 834 filtered out; finished in 0.33s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 1005 filtered out; finished in 0.33s
 ```
 
-Run both library suites.
+I ran both library suites serially and with the default parallelism. Both runs passed. The results below are from the parallel run.
 
 ```bash
+cargo test --locked --manifest-path rust/Cargo.toml -p vllm-server -p vllm-remote-llm --lib -- --test-threads=1
 cargo test --locked --manifest-path rust/Cargo.toml -p vllm-server -p vllm-remote-llm --lib
 ```
 
 ```text
-test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
-test result: ok. 840 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 21.72s
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 1012 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 36.01s
+```
+
+I also ran the remote generation integration tests.
+
+```bash
+cargo test --locked --manifest-path rust/Cargo.toml -p vllm-cmd --test remote_generation
+```
+
+```text
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
 ```
 
 </details>
 
 <details>
-<summary>Mutation testing — nine caught</summary>
+<summary>Mutation testing — 13 caught</summary>
+
+I applied each change separately and ran the affected parallel sampling test.
 
 - Reject requests for more than one sequence.
 - Share a sampling mask across streamed sequences.
 - Ignore the configured sequence limit and use the default.
 - Return `INTERNAL` for a limit violation.
-- Return unary results in completion order.
+- Skip sorting unary results before reading sequence 0’s prompt.
 - Omit `outputs` from unary responses.
 - Report cached and newly cached token counts from different sequences.
-- Label every streamed chunk with index zero.
+- Label every streamed output chunk with index zero.
 - Send the prompt again when another sequence starts.
+- Drop requested prompt token IDs from `Generate`.
+- Label every prefill progress update with index zero.
+- Always take both unary cache counts from sequence 0.
+- Drop requested prompt logprobs from `Generate`.
 
 </details>
 
