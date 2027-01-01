@@ -6,7 +6,7 @@ The Rust gRPC worker rejects `num_sequences > 1`, so gateways have to send the s
 
 ### Modifications
 
-Set `sampling.num_sequences` to request multiple outputs from one prompt. Both RPCs reuse the Rust frontend’s parallel sampling and enforce the same sequence limit as HTTP.
+Set `sampling.num_sequences` to request multiple outputs from one prompt. Both RPCs reuse the Rust frontend’s parallel sampling and enforce the same sequence limit as HTTP. Until #67065 is fixed, both still reject `num_sequences > 1` with `kv_transfer_params`.
 
 - `Generate` returns all `sequences` in index order. Existing clients still get the first result in `outputs`.
 - `GenerateStream` sends prompt information once and returns each indexed chunk in both `outputs` and `sequences`. Each sequence finishes independently.
@@ -16,9 +16,9 @@ The streaming work overlaps with #66078. This PR supports both RPCs with the sam
 
 ### Result
 
-- I tested `num_sequences=2` with Qwen2.5-1.5B-Instruct on my RTX 3090. Before this change, both RPCs returned `INVALID_ARGUMENT`. After the change, both returned sequence indices 0 and 1.
+- I tested `num_sequences=2` with Qwen2.5-1.5B-Instruct on my RTX 3090. Both RPCs returned `INVALID_ARGUMENT` at `80f6b93738` and sequence indices 0 and 1 at `55c1ebb71e`.
 - Both RPCs cancel unfinished sequences on error or disconnect, even when an earlier sequence is still pending.
-- All 1,031 Rust server and remote client library tests passed both in parallel and serially. All three remote generation integration tests passed. The parallel sampling tests caught 13 mutations.
+- All 1,031 Rust server and remote client library tests passed both in parallel and serially. All three remote generation integration tests passed. The parallel sampling tests caught 14 mutations.
 
 ---
 
@@ -27,7 +27,7 @@ The streaming work overlaps with #66078. This PR supports both RPCs with the sam
 <details>
 <summary>Reproduce with the worker gRPC API</summary>
 
-From the repository root with the vLLM environment active, start the Rust frontend at commit `f226ae4ee8`.
+From the repository root with the vLLM environment active, start the Rust frontend at commit `55c1ebb71e`.
 
 ```bash
 CUDA_VISIBLE_DEVICES=0 cargo run --locked --manifest-path rust/Cargo.toml -p vllm-cmd --bin vllm-rs -- serve Qwen/Qwen2.5-1.5B-Instruct --host 127.0.0.1 --port 8001 --grpc-port 50052 --max-model-len 1024 -- --gpu-memory-utilization 0.25 --enforce-eager
@@ -61,14 +61,14 @@ done
 <details>
 <summary>Test commands and results</summary>
 
-I ran the following commands from the repository root at `f226ae4ee8e8154292b5ad347be7a706b43e611d`. The six parallel sampling tests and the single-sequence unary test passed.
+I ran the following commands from the repository root at `55c1ebb71e412459358afbe17355ae6e8f57e95d`. The six parallel sampling tests and the single-sequence unary test passed.
 
 ```bash
 cargo test --locked --manifest-path rust/Cargo.toml -p vllm-server --lib -- grpc::tests::parallel_sampling:: grpc::tests::unary_generate_returns_collected_text
 ```
 
 ```text
-test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 1005 filtered out; finished in 0.33s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 1005 filtered out; finished in 0.29s
 ```
 
 I ran both library suites serially and with the default parallelism. Both runs passed. The results below are from the parallel run.
@@ -80,7 +80,7 @@ cargo test --locked --manifest-path rust/Cargo.toml -p vllm-server -p vllm-remot
 
 ```text
 test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
-test result: ok. 1012 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 36.01s
+test result: ok. 1012 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 31.84s
 ```
 
 I also ran the remote generation integration tests.
@@ -90,19 +90,19 @@ cargo test --locked --manifest-path rust/Cargo.toml -p vllm-cmd --test remote_ge
 ```
 
 ```text
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
 ```
 
 </details>
 
 <details>
-<summary>Mutation testing — 13 caught</summary>
+<summary>Mutation testing — 14 caught</summary>
 
 I applied each change separately and ran the affected parallel sampling test.
 
 - Reject requests for more than one sequence.
 - Share a sampling mask across streamed sequences.
-- Ignore the configured sequence limit and use the default.
+- Ignore the configured sequence limit in `GenerateStream` and use the default.
 - Return `INTERNAL` for a limit violation.
 - Skip sorting unary results before reading sequence 0’s prompt.
 - Omit `outputs` from unary responses.
@@ -113,6 +113,7 @@ I applied each change separately and ran the affected parallel sampling test.
 - Label every prefill progress update with index zero.
 - Always take both unary cache counts from sequence 0.
 - Drop requested prompt logprobs from `Generate`.
+- Allow multiple sequences with `kv_transfer_params`.
 
 </details>
 

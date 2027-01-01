@@ -3,7 +3,7 @@ Caught mutations
 
 - Rejected num_sequences > 1. Generate returned INVALID_ARGUMENT for a valid request for three sequences.
 - Shared one sampling mask across streams. Sequence 2's final mask included token 66 from sequence 1.
-- Ignored the configured sequence limit. Generate accepted three sequences on a server limited to two.
+- Used the default sequence limit for GenerateStream. It accepted four sequences on a server limited to three.
 - Treated a limit violation as an internal error. The client received INTERNAL instead of INVALID_ARGUMENT.
 - Skipped sorting unary results. "sequence 0 carries the prompt" panic, client received CANCELLED.
 - Stopped copying the first unary result into outputs. Clients reading outputs received no result.
@@ -14,16 +14,17 @@ Caught mutations
 - Set every PrefillProgress.index to zero. All four updates went to sequence 0.
 - Took both unary cache counts from sequence 0. Got (2, 3) instead of (0, 5).
 - Dropped unary prompt logprobs. Got [] instead of [0.0, -0.5, -0.5, -0.5, -0.5].
+- Removed the KV transfer guard. Generate accepted three sequences with kv_transfer_params instead of returning INVALID_ARGUMENT.
 
 Reproduction
 ============
 
-vLLM commit f226ae4ee8e8154292b5ad347be7a706b43e611d.
+vLLM commit 55c1ebb71e412459358afbe17355ae6e8f57e95d.
 One edit at a time. Six tests pass on clean source.
 
 cargo test --locked --manifest-path rust/Cargo.toml -p vllm-server --lib grpc::tests::parallel_sampling::
 
-- Limit changes → validates_greedy_and_server_limit_for_both_rpcs
+- Sequence limit and KV transfer changes → validates_parallel_sampling_for_both_rpcs
 - Prefill index → streaming_prefill_progress_identifies_each_sequence
 - Rest → returns_indexed_sequences_for_unary_and_streaming
 
@@ -36,7 +37,7 @@ rust/src/server/src/grpc/convert.rs, build_sampling_params, before `params.top_k
 rust/src/server/src/grpc/inference.rs
 
 - Replace `&mut sampling_masks[index]` with `&mut sampling_masks[0]`.
-- Replace `self.state.api_server_options.max_n_sequences` with `crate::DEFAULT_MAX_N_SEQUENCES`.
+- In validate_n_limit, replace `self.state.api_server_options.max_n_sequences` with `if stream { crate::DEFAULT_MAX_N_SEQUENCES } else { self.state.api_server_options.max_n_sequences }`.
 - Replace `.map_err(Status::invalid_argument)?` with `.map_err(Status::internal)?` on the validate_n_limit call.
 - Delete `responses.sort_unstable_by_key(|response| response.output.index);`.
 - Replace `outputs: Some(sequences[0].clone()),` with `outputs: None,`.
@@ -47,3 +48,4 @@ rust/src/server/src/grpc/inference.rs
 - In the PrefillProgress initializer, replace `index: index as u32,` with `index: 0,`.
 - In the unary to_prompt_info call, replace `cache_usage` with `responses[0].cache_usage`.
 - In collect_sequence_response, replace `collected.prompt_logprobs` with `None`.
+- In prepare_request, delete the `if n.get() > 1` block marked TODO(#67065).
