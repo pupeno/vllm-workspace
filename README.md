@@ -2,8 +2,6 @@
 
 This repository is Pablo's development workspace for contributing to [vLLM](https://github.com/vllm-project/vllm).
 
-It keeps the devcontainer configuration, experiments, and documentation together.
-
 ## Work overview
 
 ### Open pull requests
@@ -29,38 +27,33 @@ It keeps the devcontainer configuration, experiments, and documentation together
 
 ## Initial setup
 
-Set up the NVIDIA driver and [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html) on the host so the container can use the GPU.
-
-With Git and Python 3 installed on the host, clone the workspace and set up the `vllm/` checkout.
+For a fresh sibling vLLM checkout, create the environment once. Use the existing environment if vLLM is already installed.
 
 ```bash
-mkdir vllm
-git clone https://github.com/pupeno/vllm-workspace.git vllm/workspace
-./vllm/workspace/setup_third_party_workspace.py
+cd ~/code/vllm
+uv venv --python 3.12 --seed --managed-python
 ```
-
-Open the outer `vllm/` directory in your editor and reopen it in its dev container.
 
 ## Development
 
-In each dev container shell, enter the vLLM checkout.
+Activate the environment once per shell.
 
 ```bash
-cd /workspaces/vllm/vllm
-```
-
-Bash and Zsh load Cargo and activate the Python environment automatically. If needed, load both manually once per shell.
-
-```bash
-source "$HOME/.cargo/env"
+cd ~/code/vllm
 source .venv/bin/activate
+export CUDA_DEVICE_ORDER=PCI_BUS_ID MAX_JOBS=8
 ```
 
-Update local `main` from upstream and refresh the editable vLLM install.
+To update an existing fork, switch to `main` and pull from its upstream remote.
 
 ```bash
 git switch main
 git pull --ff-only upstream main
+```
+
+Install or refresh vLLM in editable mode.
+
+```bash
 VLLM_USE_PRECOMPILED=1 uv pip install -e . --torch-backend=auto
 ```
 
@@ -68,6 +61,13 @@ Refresh build, lint, and CUDA test dependencies after their requirements change.
 
 ```bash
 uv pip install -r requirements/build/rust.txt -r requirements/lint.txt -r requirements/test/cuda.in --torch-backend=auto
+```
+
+Install the local helpers and the Rust toolchain selected by vLLM once per environment.
+
+```bash
+uv pip install -e ../vllm-workspace
+rustup toolchain install --profile minimal --no-update --no-self-update
 ```
 
 Build or rebuild the Rust frontend in debug mode.

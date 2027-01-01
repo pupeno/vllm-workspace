@@ -1,9 +1,0 @@
-{
-    "files.watcherExclude": {
-        "**/target/**": true,
-        "**/.venv/**": true,
-        "**/node_modules/**": true,
-        "**/.pnpm-store/**": true,
-        "**/.next/**": true
-    }
-}
