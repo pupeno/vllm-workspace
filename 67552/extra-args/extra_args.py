@@ -1,6 +1,6 @@
 #!/usr/bin/env python
 """Start the locally built Rust frontend from any directory in the first terminal.
-VLLM_USE_RUST_FRONTEND=1 VLLM_RUST_FRONTEND_PATH=/workspaces/vllm/vllm/rust/target/debug/vllm-rs vllm serve Qwen/Qwen2.5-1.5B-Instruct --host 127.0.0.1 --grpc-port 50051 --max-model-len 1024 --gpu-memory-utilization 0.35 --enforce-eager
+VLLM_USE_RUST_FRONTEND=1 VLLM_RUST_FRONTEND_PATH=$HOME/code/vllm/rust/target/debug/vllm-rs vllm serve Qwen/Qwen2.5-1.5B-Instruct --host 127.0.0.1 --grpc-port 50051 --max-model-len 1024 --gpu-memory-utilization 0.35 --enforce-eager
 
 Run the client from this file's directory in the second terminal.
 ./extra_args.py

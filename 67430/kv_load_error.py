@@ -2,7 +2,7 @@
 """Start here to reproduce a KV-load failure through vLLM.
 
 After rebuilding the Rust frontend, run this command in the first terminal:
-PYTHONPATH=/workspaces/vllm/workspace/67430:/workspaces/vllm/vllm/examples/disaggregated/kv_load_failure_recovery_offline VLLM_USE_RUST_FRONTEND=1 VLLM_RUST_FRONTEND_PATH=/workspaces/vllm/vllm/rust/target/debug/vllm-rs vllm serve Qwen/Qwen2.5-1.5B-Instruct --host 127.0.0.1 --grpc-port 50051 --max-model-len 1024 --gpu-memory-utilization 0.35 --enforce-eager --block-size 16 --no-enable-prefix-caching --kv-transfer-config '{"kv_connector":"FailingConnector","kv_connector_module_path":"failing_connector","kv_role":"kv_consumer","kv_load_failure_policy":"fail"}'
+PYTHONPATH=$HOME/code/vllm-workspace/67430:$HOME/code/vllm/examples/disaggregated/kv_load_failure_recovery_offline VLLM_USE_RUST_FRONTEND=1 VLLM_RUST_FRONTEND_PATH=$HOME/code/vllm/rust/target/debug/vllm-rs vllm serve Qwen/Qwen2.5-1.5B-Instruct --host 127.0.0.1 --grpc-port 50051 --max-model-len 1024 --gpu-memory-utilization 0.35 --enforce-eager --block-size 16 --no-enable-prefix-caching --kv-transfer-config '{"kv_connector":"FailingConnector","kv_connector_module_path":"failing_connector","kv_role":"kv_consumer","kv_load_failure_policy":"fail"}'
 
 It loads failing_connector.py to inject the failure. PYTHONPATH makes that
 module and the upstream example connector it extends available to the server.
